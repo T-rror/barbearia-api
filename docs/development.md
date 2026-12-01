@@ -1,3 +1,7 @@
+# Fluxo oficial: GitHub-first
+
+Cada entrega começa com um roadmap no Notion: objetivo, critérios de aceite, tarefas e riscos. Criar branch e PR, executar CI, corrigir falhas na branch e registrar evidências no Notion. Somente integrar na main quando os checks do commit atual estiverem verdes e critérios atendidos. Validar deploy de homologação antes de produção. Não fazer push direto na main. Ambiente local é opcional.
+
 # Desenvolvimento local
 Node.js 22 (nvm use), npm e Docker Compose.
 ```bash
