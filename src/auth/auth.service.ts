@@ -35,7 +35,7 @@ export class AuthService {
         email: data.email,
         phone: data.phone,
         password: hashedPassword,
-        role: data.role ?? Role.CLIENTE,
+        role: Role.CLIENTE,
       },
 
       select: {

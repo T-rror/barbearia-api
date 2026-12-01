@@ -10,7 +10,7 @@ export class AppointmentService {
     
     return this.prisma.appointment.findMany({
       orderBy: { date: 'asc' },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, email: true, phone: true, role: true } } },
     });
   }
 
@@ -40,7 +40,7 @@ export class AppointmentService {
         userId,
         status: 'PENDENTE', // 👈 padrão
       },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, email: true, phone: true, role: true } } },
     });
   }
 
@@ -82,7 +82,7 @@ export class AppointmentService {
     return this.prisma.appointment.findMany({
       where: { status: 'CONCLUIDO' },
       orderBy: { date: 'desc' },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, email: true, phone: true, role: true } } },
     });
   }
 
@@ -90,7 +90,7 @@ export class AppointmentService {
     return this.prisma.appointment.findMany({
       where: { status: 'CANCELADO' },
       orderBy: { date: 'desc' },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, email: true, phone: true, role: true } } },
     });
   }
 }

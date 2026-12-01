@@ -44,7 +44,7 @@ export class AppointmentController {
   }
 
   // Listar todos os agendamentos (pendentes, concluídos e cancelados)
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, new RolesGuard(['ADMIN', 'BARBEIRO']))
   @Get()
   async findAll() {
     const agendamentos = await this.appointmentService.findAll();
@@ -64,7 +64,7 @@ export class AppointmentController {
   }
 
   // Marcar agendamento como concluído
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, new RolesGuard(['ADMIN', 'BARBEIRO']))
   @Patch(':id/concluir')
   async concluirAgendamento(@Param('id', new ParseUUIDPipe()) id: string) {
     const appointment = await this.appointmentService.marcarComoConcluido(id);
@@ -72,7 +72,7 @@ export class AppointmentController {
   }
 
   // Marcar agendamento como cancelado
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, new RolesGuard(['ADMIN', 'BARBEIRO']))
   @Patch(':id/cancelar')
   async cancelarAgendamento(@Param('id', new ParseUUIDPipe()) id: string) {
     const appointment = await this.appointmentService.cancelarAgendamento(id);

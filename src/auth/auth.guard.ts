@@ -41,7 +41,7 @@ export class AuthGuard implements CanActivate {
         secret: jwtConstants.secret,
       }); 
 
-      console.log('jwt decodificated', payload);
+
      
       request['user'] = payload;
     } catch {
