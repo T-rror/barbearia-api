@@ -3,13 +3,27 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, chore/local-first-ci]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: barbearia
+          POSTGRES_PASSWORD: local_dev_only
+          POSTGRES_DB: barbearia_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U barbearia -d barbearia_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       JWT_SECRET: ci-fixture-not-for-production
       DATABASE_URL: postgresql://barbearia:local_dev_only@localhost:5432/barbearia_dev?schema=public
@@ -23,5 +37,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run prisma:generate
+      - run: npm exec -- prisma migrate deploy
       - run: npm run check
       - run: npm run test:e2e -- --runInBand
