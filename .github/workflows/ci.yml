@@ -3,13 +3,13 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, chore/local-first-ci]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       JWT_SECRET: ci-fixture-not-for-production
       DATABASE_URL: postgresql://barbearia:local_dev_only@localhost:5432/barbearia_dev?schema=public
