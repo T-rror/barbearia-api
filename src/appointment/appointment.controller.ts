@@ -8,6 +8,8 @@ import {
   UseGuards,
   Patch,
   ParseUUIDPipe,
+  Query,
+  BadRequestException,
 } from '@nestjs/common';
 import { AppointmentService } from './appointment.service';
 import {
@@ -59,8 +61,21 @@ export class AppointmentController {
   // Listar agendamentos por data
   @Get('by-date/:date')
   async findByDate(@Param('date') date: string) {
+    this.validateDate(date);
     const appointments = await this.appointmentService.findByDate(date);
-    return { message: 'Agendamentos agrupados por data!' };
+    return appointments;
+  }
+
+  @Get('check')
+  async check(@Query('date') date: string, @Query('time') time: string) {
+    this.validateDate(date);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '')) throw new BadRequestException('Horário inválido');
+    const appointments = await this.appointmentService.findByDate(date);
+    return { exists: appointments.some(a => a.time === time) };
+  }
+
+  private validateDate(date: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date) throw new BadRequestException('Data inválida');
   }
 
   // Marcar agendamento como concluído
