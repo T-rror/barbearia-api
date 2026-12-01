@@ -1,0 +1,38 @@
+import { Test } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { AppModule } from '../src/app.module';
+import request = require('supertest');
+
+describe('SaaS onboarding and public link',()=>{
+ let app:INestApplication;let a:string,b:string;const slug='ci-barber-'+Date.now();
+ beforeAll(async()=>{
+   const url=new URL(process.env.DATABASE_URL||'');
+   if(url.hostname!=='localhost'||url.pathname!=='/barbearia_dev')throw new Error('Expected isolated CI database');
+   const mod=await Test.createTestingModule({imports:[AppModule]}).compile();
+   app=mod.createNestApplication();app.useGlobalPipes(new ValidationPipe());await app.init();
+   async function client(tag:string){
+     const email=tag+Date.now()+'@example.test',password='fixture-password';
+     await request(app.getHttpServer()).post('/auth/signup').send({name:'Fixture',email,phone:'21999999999',password}).expect(201);
+     const res=await request(app.getHttpServer()).post('/auth/signin').send({email,password}).expect(201);
+     expect(res.body.role).toBe('CLIENTE');
+     return 'Bearer '+res.body.accessToken;
+   }
+   a=await client('saasa');b=await client('saasb');
+ });
+ afterAll(async()=>{if(app)await app.close();});
+ it('creates private tenant, verifies ownership and publishes only safe fields',async()=>{
+   const http=request(app.getHttpServer());
+   await http.post('/workspaces').send({name:'CI Barber',slug}).expect(401);
+   const created=await http.post('/workspaces').set('Authorization',a).send({name:'CI Barber',slug,role:'ADMIN'}).expect(201);
+   const id=created.body.id;expect(created.body.slug).toBe(slug);
+   expect((await http.get('/auth/me').set('Authorization',a).expect(200)).body.role).toBe('CLIENTE');
+   await http.get('/public/barbershops/'+slug).expect(404);
+   await http.post('/workspaces').set('Authorization',b).send({name:'Other',slug}).expect(409);
+   const mine=await http.get('/workspaces/mine').set('Authorization',b).expect(200);expect(mine.body).toEqual([]);
+   await http.patch('/workspaces/'+id+'/publish').set('Authorization',b).expect(404);
+   await http.patch('/workspaces/'+id+'/publish').set('Authorization',a).expect(200);
+   const pub=await http.get('/public/barbershops/'+slug).expect(200);
+   expect(pub.body).toEqual({name:'CI Barber',slug,timezone:'America/Sao_Paulo',bookingEnabled:false});
+   await http.get('/appointment').set('Authorization',a).expect(403);
+ });
+});
