@@ -46,3 +46,15 @@ enum Status {
   CONCLUIDO
   CANCELADO
 }
+model ServiceItem {
+ id String @id @default(uuid()) @db.Uuid
+ name String
+ priceCents Int
+ durationMinutes Int
+ active Boolean @default(true)
+}
+model Professional {
+ id String @id @default(uuid()) @db.Uuid
+ name String
+ active Boolean @default(true)
+}
