@@ -1,5 +1,6 @@
 import {
   Injectable,
+  BadRequestException,
   ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -27,6 +28,7 @@ export class AuthService {
       throw new ConflictException('User already exists');
     }
 
+    if (Buffer.byteLength(data.password, 'utf8') > 72) throw new BadRequestException('Senha excede 72 bytes');
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
     const user = await this.prismaService.user.create({
@@ -67,6 +69,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    if (Buffer.byteLength(data.password, 'utf8') > 72) throw new UnauthorizedException('Invalid credentials');
     const passwordMatch = await bcrypt.compare(data.password, user.password);
 
     if (!passwordMatch) {
