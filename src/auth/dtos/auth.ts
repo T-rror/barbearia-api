@@ -1,5 +1,4 @@
 import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
-import { Role } from '@prisma/client';
 
 export class signUpDTO {
   @IsString()
@@ -15,8 +14,6 @@ export class signUpDTO {
   phone: string;  
   @IsNotEmpty()
   password: string;
-  @IsOptional()
-  role?: Role; // CLIENTE ou BARBEIRO
 }
 
 export class signinDTO {
