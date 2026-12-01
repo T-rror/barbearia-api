@@ -3,11 +3,12 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
 import { AppointmentModule } from './appointment/appointment.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { CatalogController } from './catalog/catalog.controller';
 import { AuthGuard } from './auth/auth.guard';
 
 @Module({
   imports: [AuthModule, AppointmentModule, PrismaModule],
-  controllers: [],
+  controllers: [CatalogController],
   providers: [
     {
       provide: APP_GUARD,
