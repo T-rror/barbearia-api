@@ -17,6 +17,7 @@ model User {
   createdAt    DateTime      @default(now())
   phone        String
   appointments Appointment[]
+  memberships Membership[]
 }
 
 model Appointment {
@@ -57,4 +58,33 @@ model Professional {
  id String @id @default(uuid()) @db.Uuid
  name String
  active Boolean @default(true)
+}
+
+enum WorkspaceStatus {
+ DRAFT
+ PUBLISHED
+ SUSPENDED
+}
+enum MembershipRole {
+ OWNER
+ MANAGER
+ BARBER
+}
+model Workspace {
+ id String @id @default(uuid()) @db.Uuid
+ name String
+ slug String @unique
+ timezone String @default("America/Sao_Paulo")
+ status WorkspaceStatus @default(DRAFT)
+ createdAt DateTime @default(now())
+ memberships Membership[]
+}
+model Membership {
+ workspaceId String @db.Uuid
+ userId String @db.Uuid
+ role MembershipRole
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+ @@id([workspaceId,userId])
+ @@index([userId])
 }
