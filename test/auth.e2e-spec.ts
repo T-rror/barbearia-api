@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
-import request from 'supertest';
+import request = require('supertest');
 
 describe('Auth HTTP contract', () => {
   let app: INestApplication;
