@@ -15,9 +15,11 @@ import { AppointmentService } from './appointment.service';
 import {
   CreateAppointmentAdminDto,
   CreateAppointmentDto,
+  RescheduleAppointmentDto,
 } from './dtos/appointment';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthenticatedRequest } from 'src/common/types/authenticated-request';
+import { Public } from 'src/common/decorators/public.decorator';
 import { RolesGuard } from '../auth/admin.guards';
 
 @Controller('appointment')
@@ -59,6 +61,7 @@ export class AppointmentController {
   }
 
   // Listar agendamentos por data
+  @Public()
   @Get('by-date/:date')
   async findByDate(@Param('date') date: string) {
     this.validateDate(date);
@@ -66,6 +69,7 @@ export class AppointmentController {
     return appointments;
   }
 
+  @Public()
   @Get('check')
   async check(@Query('date') date: string, @Query('time') time: string) {
     this.validateDate(date);
@@ -76,6 +80,21 @@ export class AppointmentController {
 
   private validateDate(date: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date) throw new BadRequestException('Data inválida');
+  }
+
+  @Get('mine')
+  mine(@Req() req: AuthenticatedRequest) {
+    return this.appointmentService.findMine(req.user.id);
+  }
+
+  @Patch('mine/:id/cancel')
+  cancelMine(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthenticatedRequest) {
+    return this.appointmentService.cancelMine(id, req.user.id);
+  }
+
+  @Patch('mine/:id/reschedule')
+  rescheduleMine(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthenticatedRequest, @Body() dto: RescheduleAppointmentDto) {
+    return this.appointmentService.rescheduleMine(id, req.user.id, dto);
   }
 
   // Marcar agendamento como concluído
