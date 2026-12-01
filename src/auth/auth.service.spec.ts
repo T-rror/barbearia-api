@@ -7,11 +7,20 @@ import * as bcrypt from 'bcrypt';
 describe('AuthService', () => {
   const findUnique = jest.fn();
   const signAsync = jest.fn();
+  const create = jest.fn();
   const service = new AuthService(
-    { user: { findUnique } } as unknown as PrismaService,
+    { user: { findUnique, create } } as unknown as PrismaService,
     { signAsync } as unknown as JwtService,
   );
   beforeEach(() => jest.resetAllMocks());
+
+  it('does not accept an elevated role during public signup', async () => {
+    findUnique.mockResolvedValue(null);
+    create.mockResolvedValue({ id: 'fixture', role: 'CLIENTE' });
+    const input = { name: 'Client', email: 'client@example.test', phone: '21999999999', password: 'example-password', role: 'ADMIN' };
+    await service.signup(input);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ role: 'CLIENTE', password: expect.not.stringMatching(/^example-password$/) }) }));
+  });
 
   it('rejects unknown credentials', async () => {
     findUnique.mockResolvedValue(null);
