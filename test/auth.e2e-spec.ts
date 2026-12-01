@@ -1,0 +1,28 @@
+import { Test } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { AuthController } from '../src/auth/auth.controller';
+import { AuthService } from '../src/auth/auth.service';
+import request from 'supertest';
+
+describe('Auth HTTP contract', () => {
+  let app: INestApplication;
+  const signin = jest.fn();
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      controllers: [AuthController],
+      providers: [{ provide: AuthService, useValue: { signin } }],
+    }).compile();
+    app = module.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe());
+    await app.init();
+  });
+  afterAll(async () => { await app.close(); });
+  it('rejects an invalid login body', async () => {
+    await request(app.getHttpServer()).post('/auth/signin').send({ email: 'invalid', password: '' }).expect(400);
+    expect(signin).not.toHaveBeenCalled();
+  });
+  it('returns a successful login response', async () => {
+    signin.mockResolvedValue({ accessToken: 'fixture-token', role: 'CLIENTE' });
+    await request(app.getHttpServer()).post('/auth/signin').send({ email: 'client@example.test', password: 'example-password' }).expect(201).expect({ accessToken: 'fixture-token', role: 'CLIENTE' });
+  });
+});
