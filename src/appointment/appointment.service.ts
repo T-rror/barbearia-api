@@ -16,7 +16,8 @@ export class AppointmentService {
 
   async findByDate(date: string) {
     return this.prisma.appointment.findMany({
-      where: { date: new Date(date) },
+      where: { date: new Date(date), status: { not: 'CANCELADO' } },
+      select: { time: true },
       orderBy: { time: 'asc' },
     });
   }
