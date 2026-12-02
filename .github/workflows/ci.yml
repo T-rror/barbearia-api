@@ -1,9 +1,9 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main, chore/local-first-ci, feat/catalog-professionals]
+    branches: [main, develop, chore/local-first-ci, feat/catalog-professionals, fix/availability-contract]
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req } from '@nestjs/common';
 import { IsString, Length, Matches } from 'class-validator';
 import { Prisma, WorkspaceStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,7 +7,13 @@ import { AuthenticatedRequest } from '../common/types/authenticated-request';
 
 class CreateWorkspaceDto {
  @IsString() @Length(2,120) @Matches(/\S/) name:string;
- @IsString() @Length(3,60) @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) slug:string;
+ @IsString() @Length(1,63) slug:string;
+}
+const reservedSlugs = new Set(["app","www","api","admin","assets","static","cdn","mail","smtp","ftp","status","support","suporte","auth","login","dashboard","painel","root","localhost"]);
+function normalizeSlug(value:string) {
+ const slug=value.trim().toLowerCase();
+ if(slug.length>63 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || reservedSlugs.has(slug)) throw new BadRequestException("Endereço inválido ou reservado");
+ return slug;
 }
 const fields={id:true,name:true,slug:true,timezone:true,status:true} as const;
 @Controller()
@@ -15,8 +21,9 @@ export class WorkspacesController {
  constructor(private readonly prisma:PrismaService){}
  @Post('workspaces')
  async create(@Req() req:AuthenticatedRequest,@Body() dto:CreateWorkspaceDto){
+  const slug=normalizeSlug(dto.slug);
   try{
-   return await this.prisma.workspace.create({data:{name:dto.name.trim(),slug:dto.slug,memberships:{create:{userId:req.user.id,role:'OWNER'}}},select:fields});
+   return await this.prisma.workspace.create({data:{name:dto.name.trim(),slug,memberships:{create:{userId:req.user.id,role:'OWNER'}}},select:fields});
   }catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')throw new ConflictException('Este endereço já está em uso');throw e;}
  }
  @Get('workspaces/mine')

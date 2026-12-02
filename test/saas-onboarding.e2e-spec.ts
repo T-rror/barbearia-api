@@ -35,4 +35,14 @@ describe('SaaS onboarding and public link',()=>{
    expect(pub.body).toEqual({name:'CI Barber',slug,timezone:'America/Sao_Paulo',bookingEnabled:false});
    await http.get('/appointment').set('Authorization',a).expect(403);
  });
+ it('rejects reserved and malformed addresses and serializes normalized slug creation',async()=>{
+   const http=request(app.getHttpServer());
+   for(const address of ['app','WWW','api','admin','a.b','a--b','x'.repeat(64)]) await http.post('/workspaces').set('Authorization',a).send({name:'Reserved fixture',slug:address}).expect(400);
+   const address='ci-race-'+Date.now();
+   const responses=await Promise.all([http.post('/workspaces').set('Authorization',a).send({name:'Race A',slug:address.toUpperCase()}),http.post('/workspaces').set('Authorization',b).send({name:'Race B',slug:address})]);
+   expect(responses.map(x=>x.status).sort()).toEqual([201,409]);
+   const winner=responses.find(x=>x.status===201)!;
+   expect(winner.body.slug).toBe(address);
+   await http.get('/public/barbershops/'+address).expect(404);
+ });
 });
