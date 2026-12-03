@@ -23,6 +23,7 @@ export class signUpDTO {
 export class signinDTO {
   @IsEmail()
   email: string;
+  @IsString()
   @IsNotEmpty()
   password: string;
 }
