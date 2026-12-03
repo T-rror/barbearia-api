@@ -27,10 +27,15 @@ export function requireBrandImage(value:unknown, maxLength:number):string {
  if (!validBrandImage(value,maxLength)) throw new BadRequestException('Imagem inválida ou acima do limite. Envie uma imagem PNG, JPEG ou WebP.');
  return value;
 }
-export function publicBrand(value:unknown) {
+// Existing repository-owned pilot assets, granted only to the provisioned workspace.
+const pilotAssets = {photo:'/imagens/hero.jpg',logo:'/imagens/neew-logo.jpg'};
+export function existingPilotAsset(workspaceId:string,kind:'photo'|'logo',value:unknown):value is string {
+ return workspaceId==='4114f519-0c50-43e0-9a9d-a575d814ef46'&&value===pilotAssets[kind];
+}
+export function publicBrand(value:unknown,workspaceId='') {
  if(!value||typeof value!=='object'||Array.isArray(value))return undefined;
  const b=value as Record<string,unknown>;
  return {id:b.id,name:b.name,tag:b.tag,accent:b.accent,font:b.font,layout:b.layout,
-  photo:validBrandImage(b.photo,COVER_LIMIT)?b.photo:'',
-  ...(validBrandImage(b.logo,LOGO_LIMIT)&&b.logo?{logo:b.logo}:{})};
+  photo:(validBrandImage(b.photo,COVER_LIMIT)||existingPilotAsset(workspaceId,'photo',b.photo))?b.photo:'',
+  ...((validBrandImage(b.logo,LOGO_LIMIT)||existingPilotAsset(workspaceId,'logo',b.logo))&&b.logo?{logo:b.logo}:{})};
 }
