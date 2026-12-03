@@ -11,6 +11,7 @@ import {
   Query,
   BadRequestException,
 } from '@nestjs/common';
+import { LegacyBookingGuard } from './legacy-booking.guard';
 import { AppointmentService } from './appointment.service';
 import {
   CreateAppointmentAdminDto,
@@ -22,6 +23,8 @@ import { AuthenticatedRequest } from 'src/common/types/authenticated-request';
 import { Public } from 'src/common/decorators/public.decorator';
 import { RolesGuard } from '../auth/admin.guards';
 
+// The legacy agenda has no tenant scope. Never expose it by default in SaaS.
+@UseGuards(LegacyBookingGuard)
 @Controller('appointment')
 export class AppointmentController {
   constructor(private readonly appointmentService: AppointmentService) {}

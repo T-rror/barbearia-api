@@ -101,6 +101,9 @@ export class AppointmentService {
         concludedAt: new Date(),
         status: 'CONCLUIDO',
       },
+    }).catch(error => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') throw new NotFoundException('Agendamento pendente não encontrado');
+      throw error;
     });
   }
 
@@ -111,6 +114,9 @@ export class AppointmentService {
         cancelAt: new Date(),
         status: 'CANCELADO',
       },
+    }).catch(error => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') throw new NotFoundException('Agendamento pendente não encontrado');
+      throw error;
     });
   }
 
