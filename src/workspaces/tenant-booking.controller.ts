@@ -14,6 +14,10 @@ class BookingSelection {
 class ReserveDto extends BookingSelection {
  @IsString() @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) time:string;
 }
+class RescheduleDto {
+ @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) date:string;
+ @IsString() @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) time:string;
+}
 class SettingsDto {
  @IsBoolean() enabled:boolean;
  @IsInt() @Min(0) @Max(1425) open:number;
@@ -35,8 +39,8 @@ export class TenantBookingController {
   if(!validDate(dto.date))throw new BadRequestException('Escolha uma data nos próximos 30 dias.');
   return {w,service,professional};
  }
- private async dayBookings(db:Prisma.TransactionClient,workspaceId:string,professionalId:string,date:string){
-  return db.tenantBooking.findMany({where:{workspaceId,professionalId,status:{not:'CANCELADO'},startAt:{lt:dateTime(date,1440)},endAt:{gt:dateTime(date,0)}},select:{startAt:true,endAt:true}});
+ private async dayBookings(db:Prisma.TransactionClient,workspaceId:string,professionalId:string,date:string,exceptId?:string){
+  return db.tenantBooking.findMany({where:{workspaceId,professionalId,...(exceptId?{id:{not:exceptId}}:{}),status:{not:'CANCELADO'},startAt:{lt:dateTime(date,1440)},endAt:{gt:dateTime(date,0)}},select:{startAt:true,endAt:true}});
  }
  @Public() @Header('Cache-Control','no-store') @Get('public/barbershops/:slug/availability')
  async availability(@Param('slug') slug:string,@Query() dto:BookingSelection){
@@ -59,12 +63,30 @@ export class TenantBookingController {
  }
  @Header('Cache-Control','no-store') @Get('bookings/mine')
  async mine(@Req() req:AuthenticatedRequest){
-  return this.prisma.tenantBooking.findMany({where:{userId:req.user.id},orderBy:{startAt:'desc'},select:{id:true,startAt:true,endAt:true,serviceName:true,professionalName:true,priceCents:true,status:true,workspace:{select:{name:true,slug:true}}},take:100});
+  return this.prisma.tenantBooking.findMany({where:{userId:req.user.id},orderBy:{startAt:'desc'},select:{id:true,serviceId:true,professionalId:true,startAt:true,endAt:true,serviceName:true,professionalName:true,priceCents:true,status:true,workspace:{select:{name:true,slug:true}}},take:100});
  }
  @Patch('bookings/mine/:id/cancel')
  async cancel(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string){
   const result=await this.prisma.tenantBooking.updateMany({where:{id,userId:req.user.id,status:'PENDENTE',startAt:{gt:new Date()}},data:{status:'CANCELADO'}});
   if(!result.count)throw new NotFoundException('Reserva indisponível');return {success:true};
+ }
+ @Patch('bookings/mine/:id/reschedule')
+ async reschedule(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string,@Body() dto:RescheduleDto){
+  return this.prisma.$transaction(async tx=>{
+   const old=await tx.tenantBooking.findFirst({where:{id,userId:req.user.id,status:'PENDENTE',startAt:{gt:new Date()}},select:{workspaceId:true}});
+   if(!old)throw new NotFoundException();
+   await tx.$queryRaw`SELECT id FROM "Workspace" WHERE id=${old.workspaceId}::uuid FOR UPDATE`;
+   const b=await tx.tenantBooking.findFirst({where:{id,userId:req.user.id,status:'PENDENTE',startAt:{gt:new Date()}},select:{startAt:true,endAt:true,serviceId:true,professionalId:true,workspace:{select:{slug:true}}}});
+   if(!b)throw new NotFoundException();
+   const {w}=await this.selection(tx,b.workspace.slug,{serviceId:b.serviceId,professionalId:b.professionalId,date:dto.date});
+   const duration=(b.endAt.getTime()-b.startAt.getTime())/60000;
+   const busy=await this.dayBookings(tx,w.id,b.professionalId,dto.date,id);
+   if(!slotsFor(w,dto.date,duration,busy).includes(dto.time))throw new ConflictException('Horário indisponível.');
+   const [h,m]=dto.time.split(':').map(Number),startAt=dateTime(dto.date,h*60+m);
+   const result=await tx.tenantBooking.updateMany({where:{id,userId:req.user.id,status:'PENDENTE',startAt:b.startAt},data:{startAt,endAt:new Date(startAt.getTime()+duration*60000)}});
+   if(!result.count)throw new ConflictException('Reserva alterada. Atualize sua lista.');
+   return {success:true};
+  });
  }
  @Header('Cache-Control','no-store') @Get('workspaces/:id/bookings')
  async ownerBookings(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string){

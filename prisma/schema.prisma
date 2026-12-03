@@ -19,6 +19,7 @@ model User {
   appointments Appointment[]
   memberships Membership[]
   tenantBookings TenantBooking[]
+  cashEntries CashEntry[]
 }
 
 model Appointment {
@@ -95,6 +96,7 @@ model Workspace {
  bookingClose Int @default(1080)
  bookingDays Int[] @default([1,2,3,4,5,6])
  tenantBookings TenantBooking[]
+ cashEntries CashEntry[]
 }
 model Membership {
  workspaceId String @db.Uuid
@@ -123,6 +125,31 @@ model TenantBooking {
  professional Professional @relation(fields:[professionalId],references:[id],onDelete:Restrict)
  service ServiceItem @relation(fields:[serviceId],references:[id],onDelete:Restrict)
  user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+ cashEntry CashEntry?
  @@index([workspaceId,professionalId,startAt])
  @@index([userId,startAt])
+}
+
+enum CashKind {
+ RECEIPT
+ EXPENSE
+ REVERSAL
+}
+model CashEntry {
+ id String @id @db.Uuid
+ workspaceId String @db.Uuid
+ actorId String @db.Uuid
+ bookingId String? @unique @db.Uuid
+ reversalOfId String? @unique @db.Uuid
+ kind CashKind
+ amountCents Int
+ description String
+ method String?
+ createdAt DateTime @default(now())
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+ booking TenantBooking? @relation(fields:[bookingId],references:[id],onDelete:Restrict)
+ reversalOf CashEntry? @relation("CashReversal",fields:[reversalOfId],references:[id],onDelete:Restrict)
+ reversal CashEntry? @relation("CashReversal")
+ @@index([workspaceId,createdAt])
 }

@@ -2,6 +2,8 @@ import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import request = require('supertest');
+import { randomUUID } from 'crypto';
+import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('tenant booking pilot',()=>{
  let app:INestApplication; let previous:string|undefined;
@@ -33,7 +35,25 @@ describe('tenant booking pilot',()=>{
  expect((await http.get('/bookings/mine').set('Authorization',winnerAuth).expect(200)).body.some(x=>x.id===winner.body.id)).toBe(true);
  await http.patch('/bookings/mine/'+winner.body.id+'/cancel').set('Authorization',loserAuth).expect(404);
  await http.patch('/bookings/mine/'+winner.body.id+'/cancel').set('Authorization',winnerAuth).expect(200);
- await http.post(root+wa.slug+'/bookings').set('Authorization',d).send(dto).expect(201);
+ const booked=await http.post(root+wa.slug+'/bookings').set('Authorization',d).send(dto).expect(201);
+ await http.patch('/bookings/mine/'+booked.body.id+'/reschedule').set('Authorization',c).send({date,time:'10:00'}).expect(404);
+ await http.patch('/bookings/mine/'+booked.body.id+'/reschedule').set('Authorization',d).send({date,time:'10:00'}).expect(200);
+ await http.patch('/workspaces/'+wa.id+'/bookings/'+booked.body.id).set('Authorization',a).send({status:'CONCLUIDO'}).expect(404);
+ const db=app.get(PrismaService);await db.tenantBooking.update({where:{id:booked.body.id},data:{startAt:new Date(Date.now()-7200000),endAt:new Date(Date.now()-5400000)}});
+ await http.patch('/workspaces/'+wa.id+'/bookings/'+booked.body.id).set('Authorization',a).send({status:'CONCLUIDO'}).expect(200);
+ const now=new Date(Date.now()-3*3600000).toISOString().slice(0,10),ops='/workspaces/'+wa.id+'/operations',cash='/workspaces/'+wa.id+'/cash';
+ await http.get(ops).set('Authorization',b).query({from:now,to:now}).expect(404);
+ const receipt={id:randomUUID(),bookingId:booked.body.id,method:'DINHEIRO'};
+ await http.post(cash+'/receipts').set('Authorization',b).send(receipt).expect(404);
+ await http.post(cash+'/receipts').set('Authorization',a).send(receipt).expect(201);
+ await http.post(cash+'/receipts').set('Authorization',a).send(receipt).expect(201);
+ await http.post(cash+'/receipts').set('Authorization',a).send({...receipt,id:randomUUID()}).expect(409);
+ const expense={id:randomUUID(),amountCents:1200,description:'Material'};await http.post(cash+'/expenses').set('Authorization',a).send(expense).expect(201);
+ let summary=await http.get(ops).set('Authorization',a).query({from:now,to:now}).expect(200);expect(summary.body.cash).toMatchObject({receiptsCents:4500,expensesCents:1200,netCents:3300});
+ const reverse={id:randomUUID(),reason:'Correção de material'};await http.post(cash+'/'+expense.id+'/reverse').set('Authorization',a).send(reverse).expect(201);
+ await http.post(cash+'/'+expense.id+'/reverse').set('Authorization',a).send({...reverse,id:randomUUID()}).expect(409);
+ summary=await http.get(ops).set('Authorization',a).query({from:now,to:now}).expect(200);expect(summary.body.cash.netCents).toBe(4500);expect(summary.body.ledger).toHaveLength(3);
+ const otherSummary=await http.get('/workspaces/'+wb.id+'/operations').set('Authorization',b).query({from:now,to:now}).expect(200);expect(otherSummary.body.cash.netCents).toBe(0);
  await http.patch('/workspaces/'+wa.id+'/booking-settings').set('Authorization',a).send({enabled:false,open:540,close:1080,days:[1]}).expect(200);
  await http.get(root+wa.slug+'/availability').query({serviceId:wa.s.id,professionalId:wa.p.id,date}).expect(404);
  await http.post(root+wa.slug+'/bookings').set('Authorization',c).send(dto).expect(404);
