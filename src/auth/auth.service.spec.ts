@@ -26,7 +26,7 @@ describe('AuthService', () => {
     const profile={id:'fixture',name:'Client',email:'client@example.test',phone:'21999999999',role:'CLIENTE'};
     findUnique.mockResolvedValue(profile);
     await expect(service.me('fixture')).resolves.toEqual(profile);
-    expect(findUnique).toHaveBeenCalledWith({where:{id:'fixture'},select:{id:true,name:true,email:true,phone:true,role:true}});
+    expect(findUnique).toHaveBeenCalledWith({where:{id:'fixture'},select:{id:true,name:true,email:true,phone:true,role:true,memberships:{where:{workspace:{status:{not:'SUSPENDED'}}},select:{role:true,workspace:{select:{id:true,name:true,slug:true}}}}}});
     findUnique.mockResolvedValue(null);
     await expect(service.me('fixture')).rejects.toBeInstanceOf(UnauthorizedException);
   });
