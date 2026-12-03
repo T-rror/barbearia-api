@@ -27,3 +27,15 @@ export class signinDTO {
   @IsNotEmpty()
   password: string;
 }
+
+export class ChangePasswordDto {
+ @IsString() @IsNotEmpty() @MaxLength(72) currentPassword:string;
+ @IsString() @MinLength(8) @MaxLength(72) newPassword:string;
+}
+export class RequestPasswordResetDto {
+ @IsEmail() @MaxLength(254) email:string;
+}
+export class ResetPasswordDto {
+ @IsString() @Matches(/^[a-f0-9]{64}$/) token:string;
+ @IsString() @MinLength(8) @MaxLength(72) newPassword:string;
+}
