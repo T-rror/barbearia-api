@@ -43,9 +43,9 @@ describe('SaaS onboarding and public link',()=>{
    const img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2xkAAAAASUVORK5CYII=';
    const brand={id:'urban',name:'Brand fixture',tag:'Personalizado',accent:'#F3A45B',photo:img,logo:img,font:'sans-serif',layout:'compact'};
    await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',b).send(brand).expect(404);
-   for(const photo of ['/imagens/hero.jpg','/imagens/neew-logo.jpg','/imagens/corte1.jpg','https://example.test/photo.png','data:image/svg+xml;base64,PHN2Zz4=','data:image/png;base64,AAAA','a'.repeat(220001)])
+   for(const photo of ['/imagens/hero-full.png','/imagens/logo.png','/imagens/corte1.jpg','https://example.test/photo.png','data:image/svg+xml;base64,PHN2Zz4=','data:image/png;base64,AAAA','a'.repeat(220001)])
      await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,photo}).expect(400);
-   await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,logo:'/imagens/neew-logo.jpg'}).expect(400);
+   await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,logo:'/imagens/logo.png'}).expect(400);
    await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send(brand).expect(200);
    await http.get('/public/barbershops/'+address).expect(404);
    await http.patch('/workspaces/'+w.id+'/publish').set('Authorization',a).expect(200);
