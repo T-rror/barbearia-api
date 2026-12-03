@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import {passwordSessionKey} from './password-session';
 
 describe('AuthService', () => {
   const findUnique = jest.fn();
@@ -42,6 +43,6 @@ describe('AuthService', () => {
     findUnique.mockResolvedValue({ id: 'fixture', email: 'client@example.test', name: 'Client', role: 'CLIENTE', password: await bcrypt.hash(password, 4) });
     signAsync.mockResolvedValue('fixture-token');
     await expect(service.signin({ email: 'client@example.test', password })).resolves.toEqual({ accessToken: 'fixture-token', role: 'CLIENTE' });
-    expect(signAsync).toHaveBeenCalledWith({ id: 'fixture', email: 'client@example.test', name: 'Client', role: 'CLIENTE' });
+    expect(signAsync).toHaveBeenCalledWith({ id: 'fixture', email: 'client@example.test', name: 'Client', role: 'CLIENTE', sessionKey: expect.any(String) });
   });
 });
