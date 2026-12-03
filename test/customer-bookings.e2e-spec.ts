@@ -20,6 +20,24 @@ describe('Customer reservation ownership and concurrency',()=>{
    a=await client('a');b=await client('b');
  });
  afterAll(async()=>{if(app)await app.close();});
+ it('denies disabled legacy agenda and rejects tenant context even when legacy is enabled',async()=>{
+   const http=request(app.getHttpServer()), body={date,time,service:'corte'};
+   const previous=process.env.LEGACY_BOOKING_ENABLED;
+   try {
+     delete process.env.LEGACY_BOOKING_ENABLED;
+     await http.get('/appointment/by-date/'+date).expect(403);
+     await http.get('/appointment/check').query({date,time}).expect(403);
+     await http.post('/appointment').set('Authorization',a).send(body).expect(403);
+     await http.get('/appointment/mine').set('Authorization',a).expect(403);
+     process.env.LEGACY_BOOKING_ENABLED='true';
+     await http.get('/appointment/by-date/'+date).query({workspace:'other'}).expect(403);
+     await http.post('/appointment').set('Authorization',a).send({...body,workspaceId:'other'}).expect(403);
+     await http.get('/appointment/check').set('x-workspace-id','other').query({date,time}).expect(403);
+   } finally {
+     if(previous===undefined)delete process.env.LEGACY_BOOKING_ENABLED;
+     else process.env.LEGACY_BOOKING_ENABLED=previous;
+   }
+ });
  it('prevents double booking and cross-account mutation',async()=>{
    const http=request(app.getHttpServer()), body={date,time,service:'corte'};
    const responses=await Promise.all([http.post('/appointment').set('Authorization',a).send(body),http.post('/appointment').set('Authorization',b).send(body)]);
