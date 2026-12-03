@@ -18,11 +18,11 @@ describe('password recovery and revocation',()=>{
  await http.post('/auth/change-password').set('Authorization','Bearer '+first).send({currentPassword:old,newPassword:next}).expect(201);
  await http.get('/auth/me').set('Authorization','Bearer '+first).expect(401);await http.post('/auth/signin').send({email,password:old}).expect(401);
  const second=await signin(next);let token='';
- const delivery=jest.spyOn(globalThis,'fetch').mockImplementation(async(_url,options)=>{const data=JSON.parse(String(options.body));expect(data.to).toEqual([email]);token=/token=([a-f0-9]{64})/.exec(data.text)?.[1]||'';return new Response('{}',{status:200});});
+ const delivery=jest.spyOn(globalThis,'fetch').mockImplementation(async(_url,options)=>{if(!options?.body)throw Error('Missing email fixture body');const data=JSON.parse(String(options.body));expect(data.to).toEqual([email]);token=/token=([a-f0-9]{64})/.exec(data.text)?.[1]||'';return new Response('{}',{status:200});});
  try{await http.post('/auth/forgot-password').send({email:'unknown@example.test'}).expect(201).expect({success:true});expect(delivery).not.toHaveBeenCalled();
  await http.post('/auth/forgot-password').send({email}).expect(201).expect({success:true});expect(delivery).toHaveBeenCalledTimes(1);expect(token).toMatch(/^[a-f0-9]{64}$/);
  await http.post('/auth/forgot-password').send({email}).expect(201);expect(delivery).toHaveBeenCalledTimes(1);
- const db=app.get(PrismaService);const row=await db.user.findUnique({where:{email}});expect(row.passwordResetDigest).not.toBe(token);
+ const db=app.get(PrismaService);const row=await db.user.findUniqueOrThrow({where:{email}});expect(row.passwordResetDigest).not.toBe(token);
  await http.post('/auth/reset-password').send({token:'a'.repeat(64),newPassword:final}).expect(400);
  await http.post('/auth/reset-password').send({token,newPassword:final}).expect(201);await http.post('/auth/reset-password').send({token,newPassword:next}).expect(400);
  await http.get('/auth/me').set('Authorization','Bearer '+second).expect(401);await signin(final);
