@@ -18,6 +18,9 @@ model User {
   phone        String
   appointments Appointment[]
   memberships Membership[]
+ services ServiceItem[]
+ professionals Professional[]
+ brand Json?
 }
 
 model Appointment {
@@ -48,16 +51,22 @@ enum Status {
   CANCELADO
 }
 model ServiceItem {
+ workspaceId String? @db.Uuid
+ workspace Workspace? @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
  id String @id @default(uuid()) @db.Uuid
  name String
  priceCents Int
  durationMinutes Int
  active Boolean @default(true)
+ @@index([workspaceId])
 }
 model Professional {
+ workspaceId String? @db.Uuid
+ workspace Workspace? @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
  id String @id @default(uuid()) @db.Uuid
  name String
  active Boolean @default(true)
+ @@index([workspaceId])
 }
 
 enum WorkspaceStatus {
