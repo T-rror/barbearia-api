@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { IsString, Length, Matches, IsInt, Min, Max, IsBoolean, IsIn, MaxLength } from 'class-validator';
 import { Prisma, WorkspaceStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -97,7 +97,18 @@ export class WorkspacesController {
   const r=await this.prisma.workspace.updateMany({where:this.owner(id,req.user.id),data:{name:brand.name,brand}});
   if(!r.count)throw new NotFoundException();return {success:true};
  }
- @Public() @Get('public/barbershops/:slug')
+ @Public() @Header('Cache-Control','no-store') @Get('public/barbershops')
+ async search(@Query('q') raw:unknown){
+  if(typeof raw!=='string')throw new BadRequestException('Informe o nome ou endereço da barbearia.');
+  const q=raw.trim();
+  if(q.length<2||q.length>80||/[%_\\]/.test(q))throw new BadRequestException('Pesquisa inválida.');
+  const items=await this.prisma.workspace.findMany({
+   where:{status:WorkspaceStatus.PUBLISHED,OR:[{name:{contains:q,mode:'insensitive'}},{slug:{contains:q.toLowerCase()}}]},
+   select:{name:true,slug:true},orderBy:[{name:'asc'},{slug:'asc'}],take:20,
+  });
+  return items.map(item=>({...item,bookingEnabled:false}));
+ }
+ @Public() @Header('Cache-Control','no-store') @Get('public/barbershops/:slug')
  async profile(@Param('slug') slug:string){
   const item=await this.prisma.workspace.findFirst({where:{slug,status:WorkspaceStatus.PUBLISHED},select:{name:true,slug:true,timezone:true,brand:true,services:{where:{active:true},select:{id:true,name:true,priceCents:true,durationMinutes:true}},professionals:{where:{active:true},select:{id:true,name:true}}}});
   if(!item)throw new NotFoundException();

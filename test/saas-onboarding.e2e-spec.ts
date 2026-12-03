@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
 import request = require('supertest');
 
 describe('SaaS onboarding and public link',()=>{
@@ -34,6 +35,24 @@ describe('SaaS onboarding and public link',()=>{
    const pub=await http.get('/public/barbershops/'+slug).expect(200);
    expect(pub.body).toEqual({name:'CI Barber',slug,timezone:'America/Sao_Paulo',bookingEnabled:false});
    await http.get('/appointment').set('Authorization',a).expect(403);
+ });
+ it('search exposes only published profiles, never draft/suspended or private data',async()=>{
+   const http=request(app.getHttpServer()), prefix='search-'+Date.now();
+   const make=async (suffix:string,auth:string)=>{
+     const r=await http.post('/workspaces').set('Authorization',auth).send({name:prefix+' '+suffix,slug:prefix+'-'+suffix}).expect(201);return r.body;
+   };
+   const visible=await make('visible',a),draft=await make('draft',b),suspended=await make('suspended',b);
+   await http.patch('/workspaces/'+visible.id+'/publish').set('Authorization',a).expect(200);
+   await http.patch('/workspaces/'+suspended.id+'/publish').set('Authorization',b).expect(200);
+   // Fixture-only status change in isolated CI DB; no public lifecycle API yet.
+   await app.get(PrismaService).workspace.update({where:{id:suspended.id},data:{status:'SUSPENDED'}});
+   const res=await http.get('/public/barbershops').query({q:prefix.toUpperCase()}).expect(200);
+   expect(res.body).toEqual([{name:visible.name,slug:visible.slug,bookingEnabled:false}]);
+   expect(res.headers['cache-control']).toBe('no-store');
+   await http.get('/public/barbershops/'+draft.slug).expect(404);
+   await http.get('/public/barbershops/'+suspended.slug).expect(404);
+   for(const q of ['', 'a','%_','x'.repeat(81)])await http.get('/public/barbershops').query({q}).expect(400);
+   await http.get('/public/barbershops').expect(400);
  });
  it('rejects reserved and malformed addresses and serializes normalized slug creation',async()=>{
    const http=request(app.getHttpServer());
