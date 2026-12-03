@@ -16,6 +16,9 @@ model User {
   role         Role          @default(CLIENTE)
   createdAt    DateTime      @default(now())
   phone        String
+  passwordResetDigest String? @unique
+  passwordResetExpiresAt DateTime?
+  passwordResetRequestedAt DateTime?
   appointments Appointment[]
   memberships Membership[]
   tenantBookings TenantBooking[]
