@@ -54,6 +54,18 @@ describe('tenant booking pilot',()=>{
  await http.post(cash+'/'+expense.id+'/reverse').set('Authorization',a).send({...reverse,id:randomUUID()}).expect(409);
  summary=await http.get(ops).set('Authorization',a).query({from:now,to:now}).expect(200);expect(summary.body.cash.netCents).toBe(4500);expect(summary.body.ledger).toHaveLength(3);
  const otherSummary=await http.get('/workspaces/'+wb.id+'/operations').set('Authorization',b).query({from:now,to:now}).expect(200);expect(otherSummary.body.cash.netCents).toBe(0);
+ // Customer and owner scopes must never be inferred from the currently viewed shop.
+ const ca=(await http.get('/bookings/mine').set('Authorization',c).expect(200)).body;
+ const da=(await http.get('/bookings/mine').set('Authorization',d).expect(200)).body;
+ expect(ca.map(x=>x.id).filter(id=>da.some(y=>y.id===id))).toEqual([]);
+ const betaBooking=ca.find(x=>x.workspace.slug===wb.slug);expect(betaBooking).toBeDefined();
+ await http.patch('/bookings/mine/'+betaBooking.id+'/reschedule').set('Authorization',d).send({date,time:'11:00'}).expect(404);
+ await http.patch('/bookings/mine/'+betaBooking.id+'/cancel').set('Authorization',d).expect(404);
+ await http.patch('/workspaces/'+wa.id+'/bookings/'+betaBooking.id).set('Authorization',a).send({status:'CANCELADO'}).expect(404);
+ await http.get('/workspaces/'+wb.id+'/operations').set('Authorization',c).query({from:now,to:now}).expect(404);
+ await http.get(root+wa.slug+'/availability').query({serviceId:wb.s.id,professionalId:wa.p.id,date}).expect(404);
+ await http.post(root+wa.slug+'/bookings').set('Authorization',c).send({...dto,serviceId:wb.s.id}).expect(404);
+ expect((await http.get('/workspaces/'+wb.id+'/bookings').set('Authorization',b).expect(200)).body.map(x=>x.id)).toEqual([betaBooking.id]);
  await http.patch('/workspaces/'+wa.id+'/booking-settings').set('Authorization',a).send({enabled:false,open:540,close:1080,days:[1]}).expect(200);
  await http.get(root+wa.slug+'/availability').query({serviceId:wa.s.id,professionalId:wa.p.id,date}).expect(404);
  await http.post(root+wa.slug+'/bookings').set('Authorization',c).send(dto).expect(404);
