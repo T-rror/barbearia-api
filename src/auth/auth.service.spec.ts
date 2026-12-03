@@ -22,6 +22,15 @@ describe('AuthService', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ role: 'CLIENTE', password: expect.not.stringMatching(/^example-password$/) }) }));
   });
 
+  it('returns current profile including phone using an explicit safe projection', async () => {
+    const profile={id:'fixture',name:'Client',email:'client@example.test',phone:'21999999999',role:'CLIENTE'};
+    findUnique.mockResolvedValue(profile);
+    await expect(service.me('fixture')).resolves.toEqual(profile);
+    expect(findUnique).toHaveBeenCalledWith({where:{id:'fixture'},select:{id:true,name:true,email:true,phone:true,role:true}});
+    findUnique.mockResolvedValue(null);
+    await expect(service.me('fixture')).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('rejects unknown credentials', async () => {
     findUnique.mockResolvedValue(null);
     await expect(service.signin({ email: 'client@example.test', password: 'wrong' })).rejects.toBeInstanceOf(UnauthorizedException);
