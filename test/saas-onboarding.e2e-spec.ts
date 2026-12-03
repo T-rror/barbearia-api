@@ -1,3 +1,4 @@
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
@@ -10,7 +11,7 @@ describe('SaaS onboarding and public link',()=>{
    const url=new URL(process.env.DATABASE_URL||'');
    if(url.hostname!=='localhost'||url.pathname!=='/barbearia_dev')throw new Error('Expected isolated CI database');
    const mod=await Test.createTestingModule({imports:[AppModule]}).compile();
-   app=mod.createNestApplication();app.useGlobalPipes(new ValidationPipe());await app.init();
+   app=mod.createNestApplication<NestExpressApplication>();(app as NestExpressApplication).useBodyParser('json',{limit:'384kb'});app.useGlobalPipes(new ValidationPipe());await app.init();
    async function client(tag:string){
      const email=tag+Date.now()+'@example.test',password='fixture-password';
      await request(app.getHttpServer()).post('/auth/signup').send({name:'Fixture',email,phone:'21999999999',password}).expect(201);
