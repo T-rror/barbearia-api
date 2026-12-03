@@ -36,6 +36,23 @@ describe('SaaS onboarding and public link',()=>{
    expect(pub.body).toEqual({name:'CI Barber',slug,timezone:'America/Sao_Paulo',bookingEnabled:false});
    await http.get('/appointment').set('Authorization',a).expect(403);
  });
+ it('persists uploaded cover/logo only for owner and never exposes drafts or inherited photos',async()=>{
+   const http=request(app.getHttpServer()), address='brand-'+Date.now();
+   const w=(await http.post('/workspaces').set('Authorization',a).send({name:'Brand fixture',slug:address}).expect(201)).body;
+   const img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2xkAAAAASUVORK5CYII=';
+   const brand={id:'urban',name:'Brand fixture',tag:'Personalizado',accent:'#F3A45B',photo:img,logo:img,font:'sans-serif',layout:'compact'};
+   await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',b).send(brand).expect(404);
+   for(const photo of ['/imagens/corte1.jpg','https://example.test/photo.png','data:image/svg+xml;base64,PHN2Zz4=','data:image/png;base64,AAAA','a'.repeat(220001)])
+     await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,photo}).expect(400);
+   await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send(brand).expect(200);
+   await http.get('/public/barbershops/'+address).expect(404);
+   await http.patch('/workspaces/'+w.id+'/publish').set('Authorization',a).expect(200);
+   const pub=await http.get('/public/barbershops/'+address).expect(200);expect(pub.body.brand).toEqual(brand);
+   await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,photo:'',logo:''}).expect(200);
+   const removed=await http.get('/public/barbershops/'+address).expect(200);expect(removed.body.brand.photo).toBe('');expect(removed.body.brand.logo).toBeUndefined();
+   await app.get(PrismaService).workspace.update({where:{id:w.id},data:{brand:{...brand,photo:'/imagens/corte1.jpg',logo:''}}});
+   const legacy=await http.get('/public/barbershops/'+address).expect(200);expect(legacy.body.brand.photo).toBe('');
+ });
  it('search exposes only published profiles, never draft/suspended or private data',async()=>{
    const http=request(app.getHttpServer()), prefix='search-'+Date.now();
    const make=async (suffix:string,auth:string)=>{

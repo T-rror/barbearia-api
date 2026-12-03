@@ -1,9 +1,11 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
-import { IsString, Length, Matches, IsInt, Min, Max, IsBoolean, IsIn, MaxLength } from 'class-validator';
+import { IsString, Length, Matches, IsInt, Min, Max, IsBoolean, IsIn, MaxLength, IsOptional } from 'class-validator';
 import { Prisma, WorkspaceStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthenticatedRequest } from '../common/types/authenticated-request';
+
+import { COVER_LIMIT, LOGO_LIMIT, requireBrandImage, publicBrand } from './brand-image';
 
 class CreateWorkspaceDto {
  @IsString() @Length(2,120) @Matches(/\S/) name:string;
@@ -25,7 +27,8 @@ class WorkspaceBrandDto {
  @IsString() @Matches(/\S/) @Length(2,50) name:string;
  @IsString() @MaxLength(90) tag:string;
  @Matches(/^#[0-9a-fA-F]{6}$/) accent:string;
- @IsIn(['/imagens/corte1.jpg','/imagens/corte2.jpg','/imagens/corte3.jpg']) photo:string;
+ @IsString() @MaxLength(COVER_LIMIT) photo:string;
+ @IsOptional() @IsString() @MaxLength(LOGO_LIMIT) logo?:string;
  @IsIn(['sans-serif','Georgia, serif']) font:string;
  @IsIn(['compact','editorial','rounded']) layout:string;
 }
@@ -92,7 +95,7 @@ export class WorkspacesController {
  }
  @Patch('workspaces/:id/brand')
  async updateBrand(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string,@Body() dto:WorkspaceBrandDto){
-  const brand={id:dto.id,name:dto.name.trim(),tag:dto.tag,accent:dto.accent,photo:dto.photo,font:dto.font,layout:dto.layout};
+  const brand={id:dto.id,name:dto.name.trim(),tag:dto.tag,accent:dto.accent,photo:requireBrandImage(dto.photo,COVER_LIMIT),logo:requireBrandImage(dto.logo??'',LOGO_LIMIT),font:dto.font,layout:dto.layout};
   if(brand.name.length<2)throw new BadRequestException('Nome inválido');
   const r=await this.prisma.workspace.updateMany({where:this.owner(id,req.user.id),data:{name:brand.name,brand}});
   if(!r.count)throw new NotFoundException();return {success:true};
@@ -113,6 +116,6 @@ export class WorkspacesController {
   const item=await this.prisma.workspace.findFirst({where:{slug,status:WorkspaceStatus.PUBLISHED},select:{name:true,slug:true,timezone:true,brand:true,services:{where:{active:true},select:{id:true,name:true,priceCents:true,durationMinutes:true}},professionals:{where:{active:true},select:{id:true,name:true}}}});
   if(!item)throw new NotFoundException();
   const {brand,services,professionals,...profile}=item;
-  return {...profile,...(brand?{brand}:{}),...(services.length?{services}:{}),...(professionals.length?{professionals}:{}),bookingEnabled:false};
+  return {...profile,...(brand?{brand:publicBrand(brand)}:{}),...(services.length?{services}:{}),...(professionals.length?{professionals}:{}),bookingEnabled:false};
  }
 }
