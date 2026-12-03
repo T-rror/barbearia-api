@@ -8,7 +8,7 @@ describe('password recovery and revocation',()=>{
  let app:INestApplication;
  const original={key:process.env.RESEND_API_KEY,from:process.env.PASSWORD_RESET_FROM,url:process.env.PASSWORD_RESET_APP_URL};
  beforeAll(async()=>{const db=new URL(process.env.DATABASE_URL||'');if(db.hostname!=='localhost'||db.pathname!=='/barbearia_dev')throw Error('isolated CI only');process.env.RESEND_API_KEY='fixture-only';process.env.PASSWORD_RESET_FROM='qa@example.test';process.env.PASSWORD_RESET_APP_URL='https://studio.example.test';const mod=await Test.createTestingModule({imports:[AppModule]}).compile();app=mod.createNestApplication();app.useGlobalPipes(new ValidationPipe());await app.init();});
- afterAll(async()=>{for(const [name,value] of [['RESEND_API_KEY',original.key],['PASSWORD_RESET_FROM',original.from],['PASSWORD_RESET_APP_URL',original.url]]){if(value===undefined)delete process.env[name];else process.env[name]=value;}if(app)await app.close();});
+ afterAll(async()=>{for(const [name,value] of [['RESEND_API_KEY',original.key],['PASSWORD_RESET_FROM',original.from],['PASSWORD_RESET_APP_URL',original.url]] as [string,string|undefined][]){if(value===undefined)delete process.env[name];else process.env[name]=value;}if(app)await app.close();});
  it('changes password, revokes tokens, delivers generic recovery, rejects reuse and expired tokens',async()=>{
  const email='password-'+randomUUID()+'@example.test',old='fixture-initial-password',next='fixture-changed-password',final='fixture-recovered-password',http=request(app.getHttpServer());
  await http.post('/auth/signup').send({email,name:'Fixture',phone:'21999999999',password:old}).expect(201);
