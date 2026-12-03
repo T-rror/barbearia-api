@@ -1,11 +1,11 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
-import { IsString, Length, Matches, IsInt, Min, Max, IsBoolean, IsIn, MaxLength, IsOptional } from 'class-validator';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { IsString, Length, Matches, IsInt, Min, Max, IsBoolean, IsIn, MaxLength, IsOptional, IsArray, ArrayMaxSize, ValidateIf } from 'class-validator';
 import { Prisma, WorkspaceStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthenticatedRequest } from '../common/types/authenticated-request';
 
-import { COVER_LIMIT, LOGO_LIMIT, requireBrandImage, publicBrand, existingPilotAsset, existingPilotGallery } from './brand-image';
+import { COVER_LIMIT, LOGO_LIMIT, requireBrandImage, publicBrand, existingPilotAsset, readGallery, requireGallery, GALLERY_MAX, GALLERY_LIMIT } from './brand-image';
 
 class CreateWorkspaceDto {
  @IsString() @Length(2,120) @Matches(/\S/) name:string;
@@ -15,6 +15,12 @@ class WorkspaceServiceDto {
  @IsString() @Matches(/\S/) @Length(1,120) name:string;
  @IsInt() @Min(0) @Max(10000000) priceCents:number;
  @IsInt() @Min(5) @Max(480) durationMinutes:number;
+}
+class WorkspaceServiceUpdateDto {
+ @ValidateIf((_o,v)=>v!==undefined) @IsString() @Matches(/\S/) @Length(1,120) name?:string;
+ @ValidateIf((_o,v)=>v!==undefined) @IsInt() @Min(0) @Max(10000000) priceCents?:number;
+ @ValidateIf((_o,v)=>v!==undefined) @IsInt() @Min(5) @Max(480) durationMinutes?:number;
+ @ValidateIf((_o,v)=>v!==undefined) @IsBoolean() active?:boolean;
 }
 class WorkspaceProfessionalDto {
  @IsString() @Matches(/\S/) @Length(1,120) name:string;
@@ -29,6 +35,7 @@ class WorkspaceBrandDto {
  @Matches(/^#[0-9a-fA-F]{6}$/) accent:string;
  @IsString() @MaxLength(COVER_LIMIT) photo:string;
  @IsOptional() @IsString() @MaxLength(LOGO_LIMIT) logo?:string;
+ @IsOptional() @IsArray() @ArrayMaxSize(GALLERY_MAX) @IsString({each:true}) @MaxLength(GALLERY_LIMIT,{each:true}) gallery?:string[];
  @IsIn(['sans-serif','Georgia, serif']) font:string;
  @IsIn(['compact','editorial','rounded']) layout:string;
 }
@@ -69,7 +76,7 @@ export class WorkspacesController {
  @Get('workspaces/:id/catalog')
  async catalog(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string){
   const item=await this.prisma.workspace.findFirst({where:this.owner(id,req.user.id),select:{
-   services:{orderBy:{name:'asc'},select:{id:true,name:true,priceCents:true,durationMinutes:true,active:true}},
+   services:{where:{deletedAt:null},orderBy:{name:'asc'},select:{id:true,name:true,priceCents:true,durationMinutes:true,active:true}},
    professionals:{orderBy:{name:'asc'},select:{id:true,name:true,active:true}}
   }});
   if(!item)throw new NotFoundException();return item;
@@ -85,9 +92,18 @@ export class WorkspacesController {
   return this.prisma.professional.create({data:{workspaceId:id,name:dto.name.trim()},select:{id:true,name:true,active:true}});
  }
  @Patch('workspaces/:id/catalog/services/:itemId')
- async setServiceActive(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string,@Param('itemId',new ParseUUIDPipe()) itemId:string,@Body() dto:WorkspaceActiveDto){
-  const r=await this.prisma.serviceItem.updateMany({where:{id:itemId,workspaceId:id,workspace:{is:this.owner(id,req.user.id)}},data:{active:dto.active}});
+ async setServiceActive(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string,@Param('itemId',new ParseUUIDPipe()) itemId:string,@Body() dto:WorkspaceServiceUpdateDto){
+  if(Object.values(dto).every(v=>v===undefined))throw new BadRequestException('Informe uma alteração.');
+  const r=await this.prisma.serviceItem.updateMany({where:{id:itemId,workspaceId:id,deletedAt:null,workspace:{is:this.owner(id,req.user.id)}},data:{name:dto.name?.trim(),priceCents:dto.priceCents,durationMinutes:dto.durationMinutes,active:dto.active}});
   if(!r.count)throw new NotFoundException();return {success:true};
+ }
+ @Delete('workspaces/:id/catalog/services/:itemId')
+ async deleteService(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string,@Param('itemId',new ParseUUIDPipe()) itemId:string){
+  const where={id:itemId,workspaceId:id,deletedAt:null,workspace:{is:this.owner(id,req.user.id)}};
+  // Retain historical booking references, but remove the service from the active and inactive catalog.
+  const r=await this.prisma.serviceItem.updateMany({where,data:{active:false,deletedAt:new Date()}});
+  if(!r.count)throw new NotFoundException();
+  return {success:true};
  }
  @Patch('workspaces/:id/catalog/professionals/:itemId')
  async setProfessionalActive(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string,@Param('itemId',new ParseUUIDPipe()) itemId:string,@Body() dto:WorkspaceActiveDto){
@@ -98,7 +114,8 @@ export class WorkspacesController {
  async updateBrand(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string,@Body() dto:WorkspaceBrandDto){
   const current=await this.prisma.workspace.findFirst({where:this.owner(id,req.user.id),select:{brand:true}});
   if(!current)throw new NotFoundException();
-  const gallery=existingPilotGallery(id,(current.brand as Record<string,unknown>|null)?.gallery);
+  const previousGallery=(current.brand as Record<string,unknown>|null)?.gallery;
+  const gallery=dto.gallery===undefined?readGallery(id,previousGallery):requireGallery(id,dto.gallery,previousGallery);
   const brand={...(gallery.length?{gallery}:{}),id:dto.id,name:dto.name.trim(),tag:dto.tag,accent:dto.accent,photo:existingPilotAsset(id,'photo',dto.photo)?dto.photo:requireBrandImage(dto.photo,COVER_LIMIT),logo:existingPilotAsset(id,'logo',dto.logo)?dto.logo:requireBrandImage(dto.logo??'',LOGO_LIMIT),font:dto.font,layout:dto.layout};
   if(brand.name.length<2)throw new BadRequestException('Nome inválido');
   const r=await this.prisma.workspace.updateMany({where:this.owner(id,req.user.id),data:{name:brand.name,brand}});

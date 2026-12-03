@@ -60,6 +60,7 @@ model ServiceItem {
  priceCents Int
  durationMinutes Int
  active Boolean @default(true)
+ deletedAt DateTime?
  tenantBookings TenantBooking[]
  @@index([workspaceId])
 }

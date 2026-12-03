@@ -4,6 +4,8 @@ import { BadRequestException } from '@nestjs/common';
 // No remote URLs, SVG, shared files, or user-provided filesystem paths.
 export const COVER_LIMIT = 220_000;
 export const LOGO_LIMIT = 80_000;
+export const GALLERY_LIMIT = 100_000;
+export const GALLERY_MAX = 6;
 
 export function validBrandImage(value: unknown, maxLength: number): value is string {
  if (value === '') return true;
@@ -34,13 +36,27 @@ export function existingPilotAsset(workspaceId:string,kind:'photo'|'logo',value:
 }
 const galleryAssets=['/imagens/corte1.jpg','/imagens/corte2.jpg','/imagens/corte3.jpg','/imagens/corte5.jpg'];
 export function existingPilotGallery(workspaceId:string,value:unknown):string[] {
- return workspaceId==='4114f519-0c50-43e0-9a9d-a575d814ef46'&&Array.isArray(value)?galleryAssets.filter(path=>value.includes(path)):[];
+ return workspaceId==='4114f519-0c50-43e0-9a9d-a575d814ef46'&&Array.isArray(value)?value.filter((path): path is string=>typeof path==='string'&&galleryAssets.includes(path)):[];
+}
+export function readGallery(workspaceId:string,value:unknown):string[] {
+ if(!Array.isArray(value))return [];
+ const pilot=existingPilotGallery(workspaceId,value);
+ return [...new Set(value.filter((item): item is string=>typeof item==='string'&&item!==''&&(pilot.includes(item)||validBrandImage(item,GALLERY_LIMIT))))].slice(0,GALLERY_MAX);
+}
+export function requireGallery(workspaceId:string,value:unknown,current:unknown):string[] {
+ if(!Array.isArray(value)||value.length>GALLERY_MAX||new Set(value).size!==value.length)throw new BadRequestException('Envie até seis imagens diferentes.');
+ const retained=existingPilotGallery(workspaceId,current);
+ return value.map(item=>{
+  if(typeof item==='string'&&retained.includes(item))return item;
+  if(item==='')throw new BadRequestException('Imagem de galeria vazia.');
+  return requireBrandImage(item,GALLERY_LIMIT);
+ });
 }
 export function publicBrand(value:unknown,workspaceId='') {
  if(!value||typeof value!=='object'||Array.isArray(value))return undefined;
  const b=value as Record<string,unknown>;
  return {id:b.id,name:b.name,tag:b.tag,accent:b.accent,font:b.font,layout:b.layout,
-  ...(existingPilotGallery(workspaceId,b.gallery).length?{gallery:existingPilotGallery(workspaceId,b.gallery)}:{}),
+  ...(readGallery(workspaceId,b.gallery).length?{gallery:readGallery(workspaceId,b.gallery)}:{}),
   photo:(validBrandImage(b.photo,COVER_LIMIT)||existingPilotAsset(workspaceId,'photo',b.photo))?b.photo:'',
   ...((validBrandImage(b.logo,LOGO_LIMIT)||existingPilotAsset(workspaceId,'logo',b.logo))&&b.logo?{logo:b.logo}:{})};
 }

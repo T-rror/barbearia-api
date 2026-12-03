@@ -11,7 +11,7 @@ describe('SaaS onboarding and public link',()=>{
    const url=new URL(process.env.DATABASE_URL||'');
    if(url.hostname!=='localhost'||url.pathname!=='/barbearia_dev')throw new Error('Expected isolated CI database');
    const mod=await Test.createTestingModule({imports:[AppModule]}).compile();
-   app=mod.createNestApplication<NestExpressApplication>();(app as NestExpressApplication).useBodyParser('json',{limit:'384kb'});app.useGlobalPipes(new ValidationPipe());await app.init();
+   app=mod.createNestApplication<NestExpressApplication>();(app as NestExpressApplication).useBodyParser('json',{limit:'1mb'});app.useGlobalPipes(new ValidationPipe());await app.init();
    async function client(tag:string){
      const email=tag+Date.now()+'@example.test',password='fixture-password';
      await request(app.getHttpServer()).post('/auth/signup').send({name:'Fixture',email,phone:'21999999999',password}).expect(201);
@@ -50,6 +50,21 @@ describe('SaaS onboarding and public link',()=>{
    await http.get('/public/barbershops/'+address).expect(404);
    await http.patch('/workspaces/'+w.id+'/publish').set('Authorization',a).expect(200);
    const pub=await http.get('/public/barbershops/'+address).expect(200);expect(pub.body.brand).toEqual(brand);
+    await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,gallery:['/imagens/corte1.jpg']}).expect(400);
+    await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',b).send({...brand,gallery:[img]}).expect(404);
+    await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,gallery:[img]}).expect(200);
+    expect((await http.get('/public/barbershops/'+address).expect(200)).body.brand.gallery).toEqual([img]);
+    await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,gallery:[]}).expect(200);
+    expect((await http.get('/public/barbershops/'+address).expect(200)).body.brand.gallery).toBeUndefined();
+    const service=(await http.post('/workspaces/'+w.id+'/catalog/services').set('Authorization',a).send({name:'Corte teste',priceCents:3000,durationMinutes:30}).expect(201)).body;
+    const servicePath='/workspaces/'+w.id+'/catalog/services/'+service.id;
+    await http.patch(servicePath).set('Authorization',a).send({name:'Corte editado',priceCents:3500,durationMinutes:35}).expect(200);
+    await http.delete(servicePath).set('Authorization',b).expect(404);
+    await http.delete(servicePath).set('Authorization',a).expect(200);
+    expect((await http.get('/workspaces/'+w.id+'/catalog').set('Authorization',a).expect(200)).body.services).toEqual([]);
+    expect((await http.get('/public/barbershops/'+address).expect(200)).body.services||[]).toEqual([]);
+    await http.patch(servicePath).set('Authorization',a).send({active:true}).expect(404);
+
    await http.patch('/workspaces/'+w.id+'/brand').set('Authorization',a).send({...brand,photo:'',logo:''}).expect(200);
    const removed=await http.get('/public/barbershops/'+address).expect(200);expect(removed.body.brand.photo).toBe('');expect(removed.body.brand.logo).toBeUndefined();
    await app.get(PrismaService).workspace.update({where:{id:w.id},data:{brand:{...brand,photo:'/imagens/corte1.jpg',logo:''}}});
