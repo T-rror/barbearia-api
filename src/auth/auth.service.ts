@@ -1,5 +1,6 @@
 import {
   Injectable,
+  BadRequestException,
   ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -7,7 +8,7 @@ import * as bcrypt from 'bcrypt';
 import { signinDTO, signUpDTO } from './dtos/auth';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -17,6 +18,7 @@ export class AuthService {
   ) {}
 
   async signup(data: signUpDTO) {
+    if (Buffer.byteLength(data.password, 'utf8') > 72) throw new BadRequestException('Senha excede 72 bytes');
     const userAlreadyExists = await this.prismaService.user.findUnique({
       where: {
         email: data.email,
@@ -45,6 +47,9 @@ export class AuthService {
         phone: true,
         role: true,
       },
+    }).catch((error) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('User already exists');
+      throw error;
     });
 
     return {
@@ -84,6 +89,12 @@ export class AuthService {
       accessToken,
       role: user.role,
     };
+  }
+
+  async me(id: string) {
+    const user = await this.prismaService.user.findUnique({where:{id},select:{id:true,name:true,email:true,phone:true,role:true}});
+    if (!user) throw new UnauthorizedException();
+    return user;
   }
 
   async checkEmail(email: string) {
