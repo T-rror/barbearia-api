@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthenticatedRequest } from '../common/types/authenticated-request';
 
-import { COVER_LIMIT, LOGO_LIMIT, requireBrandImage, publicBrand, existingPilotAsset } from './brand-image';
+import { COVER_LIMIT, LOGO_LIMIT, requireBrandImage, publicBrand, existingPilotAsset, existingPilotGallery } from './brand-image';
 
 class CreateWorkspaceDto {
  @IsString() @Length(2,120) @Matches(/\S/) name:string;
@@ -96,7 +96,10 @@ export class WorkspacesController {
  }
  @Patch('workspaces/:id/brand')
  async updateBrand(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string,@Body() dto:WorkspaceBrandDto){
-  const brand={id:dto.id,name:dto.name.trim(),tag:dto.tag,accent:dto.accent,photo:existingPilotAsset(id,'photo',dto.photo)?dto.photo:requireBrandImage(dto.photo,COVER_LIMIT),logo:existingPilotAsset(id,'logo',dto.logo)?dto.logo:requireBrandImage(dto.logo??'',LOGO_LIMIT),font:dto.font,layout:dto.layout};
+  const current=await this.prisma.workspace.findFirst({where:this.owner(id,req.user.id),select:{brand:true}});
+  if(!current)throw new NotFoundException();
+  const gallery=existingPilotGallery(id,(current.brand as Record<string,unknown>|null)?.gallery);
+  const brand={...(gallery.length?{gallery}:{}),id:dto.id,name:dto.name.trim(),tag:dto.tag,accent:dto.accent,photo:existingPilotAsset(id,'photo',dto.photo)?dto.photo:requireBrandImage(dto.photo,COVER_LIMIT),logo:existingPilotAsset(id,'logo',dto.logo)?dto.logo:requireBrandImage(dto.logo??'',LOGO_LIMIT),font:dto.font,layout:dto.layout};
   if(brand.name.length<2)throw new BadRequestException('Nome inválido');
   const r=await this.prisma.workspace.updateMany({where:this.owner(id,req.user.id),data:{name:brand.name,brand}});
   if(!r.count)throw new NotFoundException();return {success:true};
