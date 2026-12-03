@@ -1,8 +1,10 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MinLength, MaxLength } from 'class-validator';
 
 export class signUpDTO {
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
+  @MaxLength(120)
   name: string;
   @IsEmail()
   email: string;
@@ -12,7 +14,9 @@ export class signUpDTO {
     message: 'Telefone deve estar no formato (XX)XXXXX-XXXX',
   })
   phone: string;  
+  @IsString()
   @IsNotEmpty()
+  @MinLength(8)
   password: string;
 }
 
