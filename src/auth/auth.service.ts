@@ -92,7 +92,7 @@ export class AuthService {
   }
 
   async me(id: string) {
-    const user = await this.prismaService.user.findUnique({where:{id},select:{id:true,name:true,email:true,phone:true,role:true}});
+    const user = await this.prismaService.user.findUnique({where:{id},select:{id:true,name:true,email:true,phone:true,role:true,memberships:{where:{workspace:{status:{not:'SUSPENDED'}}},select:{role:true,workspace:{select:{id:true,name:true,slug:true}}}}}});
     if (!user) throw new UnauthorizedException();
     return user;
   }

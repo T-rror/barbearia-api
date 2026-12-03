@@ -38,6 +38,7 @@ function normalizeSlug(value:string) {
  if(slug.length>63 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || reservedSlugs.has(slug)) throw new BadRequestException("Endereço inválido ou reservado");
  return slug;
 }
+import { pilotAllowed, bookingAvailable } from './tenant-booking.policy';
 const fields={id:true,name:true,slug:true,timezone:true,status:true} as const;
 @Controller()
 export class WorkspacesController {
@@ -51,7 +52,7 @@ export class WorkspacesController {
  }
  @Get('workspaces/mine')
  async mine(@Req() req:AuthenticatedRequest){
-  return this.prisma.workspace.findMany({where:{memberships:{some:{userId:req.user.id}}},select:{...fields,brand:true},orderBy:{name:'asc'}});
+  return this.prisma.workspace.findMany({where:{memberships:{some:{userId:req.user.id}}},select:{...fields,brand:true,bookingEnabled:true,bookingOpen:true,bookingClose:true,bookingDays:true},orderBy:{name:'asc'}});
  }
  @Patch('workspaces/:id/publish')
  async publish(@Req() req:AuthenticatedRequest,@Param('id',new ParseUUIDPipe()) id:string){
@@ -107,15 +108,15 @@ export class WorkspacesController {
   if(q.length<2||q.length>80||/[%_\\]/.test(q))throw new BadRequestException('Pesquisa inválida.');
   const items=await this.prisma.workspace.findMany({
    where:{status:WorkspaceStatus.PUBLISHED,OR:[{name:{contains:q,mode:'insensitive'}},{slug:{contains:q.toLowerCase()}}]},
-   select:{name:true,slug:true},orderBy:[{name:'asc'},{slug:'asc'}],take:20,
+   select:{name:true,slug:true,bookingEnabled:true,timezone:true,status:true,services:{where:{active:true},select:{id:true},take:1},professionals:{where:{active:true},select:{id:true},take:1}},orderBy:[{name:'asc'},{slug:'asc'}],take:20,
   });
-  return items.map(item=>({...item,bookingEnabled:false}));
+  return items.map(item=>({name:item.name,slug:item.slug,bookingEnabled:bookingAvailable(item)}));
  }
  @Public() @Header('Cache-Control','no-store') @Get('public/barbershops/:slug')
  async profile(@Param('slug') slug:string){
-  const item=await this.prisma.workspace.findFirst({where:{slug,status:WorkspaceStatus.PUBLISHED},select:{name:true,slug:true,timezone:true,brand:true,services:{where:{active:true},select:{id:true,name:true,priceCents:true,durationMinutes:true}},professionals:{where:{active:true},select:{id:true,name:true}}}});
+  const item=await this.prisma.workspace.findFirst({where:{slug,status:WorkspaceStatus.PUBLISHED},select:{name:true,slug:true,timezone:true,status:true,bookingEnabled:true,brand:true,services:{where:{active:true},select:{id:true,name:true,priceCents:true,durationMinutes:true}},professionals:{where:{active:true},select:{id:true,name:true}}}});
   if(!item)throw new NotFoundException();
-  const {brand,services,professionals,...profile}=item;
-  return {...profile,...(brand?{brand:publicBrand(brand)}:{}),...(services.length?{services}:{}),...(professionals.length?{professionals}:{}),bookingEnabled:false};
+  const {brand,services,professionals,status,bookingEnabled,...profile}=item;
+  return {...profile,...(brand?{brand:publicBrand(brand)}:{}),...(services.length?{services}:{}),...(professionals.length?{professionals}:{}),bookingEnabled:bookingAvailable(item)};
  }
 }

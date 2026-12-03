@@ -18,6 +18,7 @@ model User {
   phone        String
   appointments Appointment[]
   memberships Membership[]
+  tenantBookings TenantBooking[]
 }
 
 model Appointment {
@@ -55,6 +56,7 @@ model ServiceItem {
  priceCents Int
  durationMinutes Int
  active Boolean @default(true)
+ tenantBookings TenantBooking[]
  @@index([workspaceId])
 }
 model Professional {
@@ -63,6 +65,7 @@ model Professional {
  id String @id @default(uuid()) @db.Uuid
  name String
  active Boolean @default(true)
+ tenantBookings TenantBooking[]
  @@index([workspaceId])
 }
 
@@ -87,6 +90,11 @@ model Workspace {
  services ServiceItem[]
  professionals Professional[]
  brand Json?
+ bookingEnabled Boolean @default(false)
+ bookingOpen Int @default(540)
+ bookingClose Int @default(1080)
+ bookingDays Int[] @default([1,2,3,4,5,6])
+ tenantBookings TenantBooking[]
 }
 model Membership {
  workspaceId String @db.Uuid
@@ -96,4 +104,25 @@ model Membership {
  user User @relation(fields:[userId],references:[id],onDelete:Restrict)
  @@id([workspaceId,userId])
  @@index([userId])
+}
+
+model TenantBooking {
+ id String @id @default(uuid()) @db.Uuid
+ workspaceId String @db.Uuid
+ professionalId String @db.Uuid
+ serviceId String @db.Uuid
+ userId String @db.Uuid
+ startAt DateTime
+ endAt DateTime
+ serviceName String
+ professionalName String
+ priceCents Int
+ status Status @default(PENDENTE)
+ createdAt DateTime @default(now())
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ professional Professional @relation(fields:[professionalId],references:[id],onDelete:Restrict)
+ service ServiceItem @relation(fields:[serviceId],references:[id],onDelete:Restrict)
+ user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+ @@index([workspaceId,professionalId,startAt])
+ @@index([userId,startAt])
 }

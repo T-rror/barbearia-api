@@ -26,6 +26,7 @@ jobs:
           --health-retries 10
     env:
       JWT_SECRET: ci-fixture-not-for-production
+      SAAS_BOOKING_PILOT_SLUGS: '*' # isolated CI only
       LEGACY_BOOKING_ENABLED: 'true' # isolated single-shop fixture only
       DATABASE_URL: postgresql://barbearia:local_dev_only@localhost:5432/barbearia_dev?schema=public
     steps:
