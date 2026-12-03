@@ -18,9 +18,6 @@ model User {
   phone        String
   appointments Appointment[]
   memberships Membership[]
- services ServiceItem[]
- professionals Professional[]
- brand Json?
 }
 
 model Appointment {
@@ -87,6 +84,9 @@ model Workspace {
  status WorkspaceStatus @default(DRAFT)
  createdAt DateTime @default(now())
  memberships Membership[]
+ services ServiceItem[]
+ professionals Professional[]
+ brand Json?
 }
 model Membership {
  workspaceId String @db.Uuid
