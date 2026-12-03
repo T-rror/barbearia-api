@@ -28,14 +28,19 @@ export function requireBrandImage(value:unknown, maxLength:number):string {
  return value;
 }
 // Existing repository-owned pilot assets, granted only to the provisioned workspace.
-const pilotAssets = {photo:'/imagens/hero.jpg',logo:'/imagens/neew-logo.jpg'};
+const pilotAssets = {photo:'/imagens/hero-full.png',logo:'/imagens/logo.png'};
 export function existingPilotAsset(workspaceId:string,kind:'photo'|'logo',value:unknown):value is string {
  return workspaceId==='4114f519-0c50-43e0-9a9d-a575d814ef46'&&value===pilotAssets[kind];
+}
+const galleryAssets=['/imagens/corte1.jpg','/imagens/corte2.jpg','/imagens/corte3.jpg','/imagens/corte5.jpg'];
+export function existingPilotGallery(workspaceId:string,value:unknown):string[] {
+ return workspaceId==='4114f519-0c50-43e0-9a9d-a575d814ef46'&&Array.isArray(value)?galleryAssets.filter(path=>value.includes(path)):[];
 }
 export function publicBrand(value:unknown,workspaceId='') {
  if(!value||typeof value!=='object'||Array.isArray(value))return undefined;
  const b=value as Record<string,unknown>;
  return {id:b.id,name:b.name,tag:b.tag,accent:b.accent,font:b.font,layout:b.layout,
+  ...(existingPilotGallery(workspaceId,b.gallery).length?{gallery:existingPilotGallery(workspaceId,b.gallery)}:{}),
   photo:(validBrandImage(b.photo,COVER_LIMIT)||existingPilotAsset(workspaceId,'photo',b.photo))?b.photo:'',
   ...((validBrandImage(b.logo,LOGO_LIMIT)||existingPilotAsset(workspaceId,'logo',b.logo))&&b.logo?{logo:b.logo}:{})};
 }
