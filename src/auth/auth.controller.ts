@@ -1,11 +1,16 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
-import { signinDTO, signUpDTO } from './dtos/auth';
+import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import {
+  signinDTO,
+  signUpDTO,
+  ChangePasswordDto,
+  RequestPasswordResetDto,
+  ResetPasswordDto,
+} from './dtos/auth';
 import { AuthService } from './auth.service';
 
-import e from 'express';
+import { AuthenticatedRequest } from '../common/types/authenticated-request';
 
 import { Public } from 'src/common/decorators/public.decorator';
-import { get } from 'http';
 
 @Controller('auth')
 export class AuthController {
@@ -23,8 +28,30 @@ export class AuthController {
     return this.authService.signin(body);
   }
   @Get('me')
-  async me(@Req() req) {
-    return req.user;
+  async me(@Req() req: AuthenticatedRequest) {
+    return this.authService.me(req.user.id);
+  }
+
+  @Post('change-password')
+  async changePassword(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(
+      req.user.id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
+  }
+  @Public()
+  @Post('forgot-password')
+  async forgotPassword(@Body() dto: RequestPasswordResetDto) {
+    return this.authService.requestPasswordReset(dto.email);
+  }
+  @Public()
+  @Post('reset-password')
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto.token, dto.newPassword);
   }
 
   @Public()
@@ -32,6 +59,4 @@ export class AuthController {
   async checkemail(@Body('email') email: string) {
     return this.authService.checkEmail(email);
   }
-
-  
 }

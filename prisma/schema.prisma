@@ -16,8 +16,13 @@ model User {
   role         Role          @default(CLIENTE)
   createdAt    DateTime      @default(now())
   phone        String
+  passwordResetDigest String? @unique
+  passwordResetExpiresAt DateTime?
+  passwordResetRequestedAt DateTime?
   appointments Appointment[]
   memberships Membership[]
+  tenantBookings TenantBooking[]
+  cashEntries CashEntry[]
 }
 
 model Appointment {
@@ -48,16 +53,25 @@ enum Status {
   CANCELADO
 }
 model ServiceItem {
+ workspaceId String? @db.Uuid
+ workspace Workspace? @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
  id String @id @default(uuid()) @db.Uuid
  name String
  priceCents Int
  durationMinutes Int
  active Boolean @default(true)
+ deletedAt DateTime?
+ tenantBookings TenantBooking[]
+ @@index([workspaceId])
 }
 model Professional {
+ workspaceId String? @db.Uuid
+ workspace Workspace? @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
  id String @id @default(uuid()) @db.Uuid
  name String
  active Boolean @default(true)
+ tenantBookings TenantBooking[]
+ @@index([workspaceId])
 }
 
 enum WorkspaceStatus {
@@ -78,6 +92,15 @@ model Workspace {
  status WorkspaceStatus @default(DRAFT)
  createdAt DateTime @default(now())
  memberships Membership[]
+ services ServiceItem[]
+ professionals Professional[]
+ brand Json?
+ bookingEnabled Boolean @default(false)
+ bookingOpen Int @default(540)
+ bookingClose Int @default(1080)
+ bookingDays Int[] @default([1,2,3,4,5,6])
+ tenantBookings TenantBooking[]
+ cashEntries CashEntry[]
 }
 model Membership {
  workspaceId String @db.Uuid
@@ -87,4 +110,50 @@ model Membership {
  user User @relation(fields:[userId],references:[id],onDelete:Restrict)
  @@id([workspaceId,userId])
  @@index([userId])
+}
+
+model TenantBooking {
+ id String @id @default(uuid()) @db.Uuid
+ workspaceId String @db.Uuid
+ professionalId String @db.Uuid
+ serviceId String @db.Uuid
+ userId String @db.Uuid
+ startAt DateTime
+ endAt DateTime
+ serviceName String
+ professionalName String
+ priceCents Int
+ status Status @default(PENDENTE)
+ createdAt DateTime @default(now())
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ professional Professional @relation(fields:[professionalId],references:[id],onDelete:Restrict)
+ service ServiceItem @relation(fields:[serviceId],references:[id],onDelete:Restrict)
+ user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+ cashEntry CashEntry?
+ @@index([workspaceId,professionalId,startAt])
+ @@index([userId,startAt])
+}
+
+enum CashKind {
+ RECEIPT
+ EXPENSE
+ REVERSAL
+}
+model CashEntry {
+ id String @id @db.Uuid
+ workspaceId String @db.Uuid
+ actorId String @db.Uuid
+ bookingId String? @unique @db.Uuid
+ reversalOfId String? @unique @db.Uuid
+ kind CashKind
+ amountCents Int
+ description String
+ method String?
+ createdAt DateTime @default(now())
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Restrict)
+ actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+ booking TenantBooking? @relation(fields:[bookingId],references:[id],onDelete:Restrict)
+ reversalOf CashEntry? @relation("CashReversal",fields:[reversalOfId],references:[id],onDelete:Restrict)
+ reversal CashEntry? @relation("CashReversal")
+ @@index([workspaceId,createdAt])
 }

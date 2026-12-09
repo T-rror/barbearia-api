@@ -17,22 +17,84 @@ describe('AuthService', () => {
   it('does not accept an elevated role during public signup', async () => {
     findUnique.mockResolvedValue(null);
     create.mockResolvedValue({ id: 'fixture', role: 'CLIENTE' });
-    const input = { name: 'Client', email: 'client@example.test', phone: '21999999999', password: 'example-password', role: 'ADMIN' };
+    const input = {
+      name: 'Client',
+      email: 'client@example.test',
+      phone: '21999999999',
+      password: 'example-password',
+      role: 'ADMIN',
+    };
     await service.signup(input);
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ role: 'CLIENTE', password: expect.not.stringMatching(/^example-password$/) }) }));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          role: 'CLIENTE',
+          password: expect.not.stringMatching(/^example-password$/) as unknown,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('returns current profile including phone using an explicit safe projection', async () => {
+    const profile = {
+      id: 'fixture',
+      name: 'Client',
+      email: 'client@example.test',
+      phone: '21999999999',
+      role: 'CLIENTE',
+    };
+    findUnique.mockResolvedValue(profile);
+    await expect(service.me('fixture')).resolves.toEqual(profile);
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: 'fixture' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        memberships: {
+          where: { workspace: { status: { not: 'SUSPENDED' } } },
+          select: {
+            role: true,
+            workspace: { select: { id: true, name: true, slug: true } },
+          },
+        },
+      },
+    });
+    findUnique.mockResolvedValue(null);
+    await expect(service.me('fixture')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 
   it('rejects unknown credentials', async () => {
     findUnique.mockResolvedValue(null);
-    await expect(service.signin({ email: 'client@example.test', password: 'wrong' })).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.signin({ email: 'client@example.test', password: 'wrong' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(signAsync).not.toHaveBeenCalled();
   });
 
   it('signs a token without the password for valid credentials', async () => {
     const password = 'example-password';
-    findUnique.mockResolvedValue({ id: 'fixture', email: 'client@example.test', name: 'Client', role: 'CLIENTE', password: await bcrypt.hash(password, 4) });
+    findUnique.mockResolvedValue({
+      id: 'fixture',
+      email: 'client@example.test',
+      name: 'Client',
+      role: 'CLIENTE',
+      password: await bcrypt.hash(password, 4),
+    });
     signAsync.mockResolvedValue('fixture-token');
-    await expect(service.signin({ email: 'client@example.test', password })).resolves.toEqual({ accessToken: 'fixture-token', role: 'CLIENTE' });
-    expect(signAsync).toHaveBeenCalledWith({ id: 'fixture', email: 'client@example.test', name: 'Client', role: 'CLIENTE' });
+    await expect(
+      service.signin({ email: 'client@example.test', password }),
+    ).resolves.toEqual({ accessToken: 'fixture-token', role: 'CLIENTE' });
+    expect(signAsync).toHaveBeenCalledWith({
+      id: 'fixture',
+      email: 'client@example.test',
+      name: 'Client',
+      role: 'CLIENTE',
+      sessionKey: expect.any(String) as unknown,
+    });
   });
 });

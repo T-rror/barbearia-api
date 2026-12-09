@@ -4,12 +4,19 @@ import { AuthModule } from './auth/auth.module';
 import { AppointmentModule } from './appointment/appointment.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { WorkspacesController } from './workspaces/workspaces.controller';
+import { TenantBookingController } from './workspaces/tenant-booking.controller';
+import { WorkspaceOperationsController } from './workspaces/workspace-operations.controller';
 import { CatalogController } from './catalog/catalog.controller';
 import { AuthGuard } from './auth/auth.guard';
 
 @Module({
   imports: [AuthModule, AppointmentModule, PrismaModule],
-  controllers: [CatalogController, WorkspacesController],
+  controllers: [
+    CatalogController,
+    WorkspacesController,
+    TenantBookingController,
+    WorkspaceOperationsController,
+  ],
   providers: [
     {
       provide: APP_GUARD,
