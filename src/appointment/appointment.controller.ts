@@ -32,7 +32,6 @@ export class AppointmentController {
   // Criação de agendamento normal (usuário logado)
   @UseGuards(AuthGuard)
   @Post()
-  
   async create(
     @Body() body: CreateAppointmentDto,
     @Req() req: AuthenticatedRequest,
@@ -56,9 +55,9 @@ export class AppointmentController {
   async findAll() {
     const agendamentos = await this.appointmentService.findAll();
 
-    const pendentes = agendamentos.filter(a => a.status === 'PENDENTE');
-    const concluidos = agendamentos.filter(a => a.status === 'CONCLUIDO');
-    const cancelados = agendamentos.filter(a => a.status === 'CANCELADO');
+    const pendentes = agendamentos.filter((a) => a.status === 'PENDENTE');
+    const concluidos = agendamentos.filter((a) => a.status === 'CONCLUIDO');
+    const cancelados = agendamentos.filter((a) => a.status === 'CANCELADO');
 
     return { success: true, pendentes, concluidos, cancelados };
   }
@@ -76,13 +75,19 @@ export class AppointmentController {
   @Get('check')
   async check(@Query('date') date: string, @Query('time') time: string) {
     this.validateDate(date);
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '')) throw new BadRequestException('Horário inválido');
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time || ''))
+      throw new BadRequestException('Horário inválido');
     const appointments = await this.appointmentService.findByDate(date);
-    return { exists: appointments.some(a => a.time === time) };
+    return { exists: appointments.some((a) => a.time === time) };
   }
 
   private validateDate(date: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date) throw new BadRequestException('Data inválida');
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(date || '') ||
+      !Number.isFinite(Date.parse(date)) ||
+      new Date(date).toISOString().slice(0, 10) !== date
+    )
+      throw new BadRequestException('Data inválida');
   }
 
   @Get('mine')
@@ -91,12 +96,19 @@ export class AppointmentController {
   }
 
   @Patch('mine/:id/cancel')
-  cancelMine(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthenticatedRequest) {
+  cancelMine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
     return this.appointmentService.cancelMine(id, req.user.id);
   }
 
   @Patch('mine/:id/reschedule')
-  rescheduleMine(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthenticatedRequest, @Body() dto: RescheduleAppointmentDto) {
+  rescheduleMine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: RescheduleAppointmentDto,
+  ) {
     return this.appointmentService.rescheduleMine(id, req.user.id, dto);
   }
 

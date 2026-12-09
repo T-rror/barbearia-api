@@ -8,7 +8,13 @@ async function bootstrap() {
 
   app.useBodyParser('json', { limit: '1mb' });
   app.enableCors({
-    origin: (process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,https://barbearia-app-pi.vercel.app').split(',').map(origin => origin.trim()).filter(Boolean),
+    origin: (
+      process.env.CORS_ORIGINS ||
+      'http://localhost:3000,http://127.0.0.1:3000,https://barbearia-app-pi.vercel.app'
+    )
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
@@ -23,4 +29,3 @@ async function bootstrap() {
   console.log(`Application is running on: http://localhost:${port}`);
 }
 bootstrap();
-  

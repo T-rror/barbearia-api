@@ -1,4 +1,12 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MinLength, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MinLength,
+  MaxLength,
+} from 'class-validator';
 
 export class signUpDTO {
   @IsString()
@@ -13,7 +21,7 @@ export class signUpDTO {
   @Matches(/^\(?\d{2}\)?\s?\d{4,5}-?\d{4}$/, {
     message: 'Telefone deve estar no formato (XX)XXXXX-XXXX',
   })
-  phone: string;  
+  phone: string;
   @IsString()
   @IsNotEmpty()
   @MinLength(8)
@@ -29,13 +37,13 @@ export class signinDTO {
 }
 
 export class ChangePasswordDto {
- @IsString() @IsNotEmpty() @MaxLength(72) currentPassword:string;
- @IsString() @MinLength(8) @MaxLength(72) newPassword:string;
+  @IsString() @IsNotEmpty() @MaxLength(72) currentPassword: string;
+  @IsString() @MinLength(8) @MaxLength(72) newPassword: string;
 }
 export class RequestPasswordResetDto {
- @IsEmail() @MaxLength(254) email:string;
+  @IsEmail() @MaxLength(254) email: string;
 }
 export class ResetPasswordDto {
- @IsString() @Matches(/^[a-f0-9]{64}$/) token:string;
- @IsString() @MinLength(8) @MaxLength(72) newPassword:string;
+  @IsString() @Matches(/^[a-f0-9]{64}$/) token: string;
+  @IsString() @MinLength(8) @MaxLength(72) newPassword: string;
 }

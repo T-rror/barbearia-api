@@ -12,15 +12,14 @@ import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
 import { passwordSessionKey } from './password-session';
 
-
-
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private jwtService: JwtService
-, private reflector: Reflector, private prisma: PrismaService
+  constructor(
+    private jwtService: JwtService,
+    private reflector: Reflector,
+    private prisma: PrismaService,
   ) {}
-  
-  
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
@@ -41,14 +40,20 @@ export class AuthGuard implements CanActivate {
     try {
       const payload = await this.jwtService.verifyAsync(token, {
         secret: jwtConstants.secret,
-      }); 
+      });
 
-
-     
-      if(typeof payload.id!=='string'||typeof payload.sessionKey!=='string')throw new UnauthorizedException();
-      const user=await this.prisma.user.findUnique({where:{id:payload.id},select:{password:true,role:true}});
-      if(!user||payload.sessionKey!==passwordSessionKey(user.password))throw new UnauthorizedException();
-      request['user'] = {...payload,role:user.role};
+      if (
+        typeof payload.id !== 'string' ||
+        typeof payload.sessionKey !== 'string'
+      )
+        throw new UnauthorizedException();
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.id },
+        select: { password: true, role: true },
+      });
+      if (!user || payload.sessionKey !== passwordSessionKey(user.password))
+        throw new UnauthorizedException();
+      request['user'] = { ...payload, role: user.role };
     } catch {
       throw new UnauthorizedException();
     }

@@ -11,7 +11,12 @@ import { AuthGuard } from './auth/auth.guard';
 
 @Module({
   imports: [AuthModule, AppointmentModule, PrismaModule],
-  controllers: [CatalogController, WorkspacesController, TenantBookingController, WorkspaceOperationsController],
+  controllers: [
+    CatalogController,
+    WorkspacesController,
+    TenantBookingController,
+    WorkspaceOperationsController,
+  ],
   providers: [
     {
       provide: APP_GUARD,
