@@ -1,6 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { IsString, Length, Matches, IsInt, Min, Max, IsBoolean, IsIn, MaxLength, IsOptional, IsArray, ArrayMaxSize, ValidateIf } from 'class-validator';
 import { Prisma, WorkspaceStatus } from '@prisma/client';
+import { Transform } from 'class-transformer';
 import { PrismaService } from '../prisma/prisma.service';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthenticatedRequest } from '../common/types/authenticated-request';
@@ -9,7 +10,7 @@ import { COVER_LIMIT, LOGO_LIMIT, requireBrandImage, publicBrand, existingPilotA
 
 class CreateWorkspaceDto {
  @IsString() @Length(2,120) @Matches(/\S/) name:string;
- @IsString() @Length(1,63) slug:string;
+ @Transform(({value})=>typeof value==='string'?value.trim().toLowerCase():value) @IsString() @Length(3,63) slug:string;
 }
 class WorkspaceServiceDto {
  @IsString() @Matches(/\S/) @Length(1,120) name:string;
@@ -42,7 +43,7 @@ class WorkspaceBrandDto {
 const reservedSlugs = new Set(["app","www","api","admin","assets","static","cdn","mail","smtp","ftp","status","support","suporte","auth","login","dashboard","painel","root","localhost"]);
 function normalizeSlug(value:string) {
  const slug=value.trim().toLowerCase();
- if(slug.length>63 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || reservedSlugs.has(slug)) throw new BadRequestException("Endereço inválido ou reservado");
+ if(slug.length<3 || slug.length>63 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || reservedSlugs.has(slug)) throw new BadRequestException("Endereço inválido ou reservado");
  return slug;
 }
 import { pilotAllowed, bookingAvailable } from './tenant-booking.policy';

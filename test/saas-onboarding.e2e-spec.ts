@@ -4,6 +4,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import request = require('supertest');
+import { randomUUID } from 'node:crypto';
 
 describe('SaaS onboarding and public link',()=>{
  let app:INestApplication;let a:string,b:string;const slug='ci-barber-'+Date.now();
@@ -87,6 +88,23 @@ describe('SaaS onboarding and public link',()=>{
    await http.get('/public/barbershops/'+suspended.slug).expect(404);
    for(const q of ['', 'a','%_','x'.repeat(81)])await http.get('/public/barbershops').query({q}).expect(400);
    await http.get('/public/barbershops').expect(400);
+ });
+ it('keeps API and PostgreSQL slug bounds aligned (3–63)',async()=>{
+   const http=request(app.getHttpServer());
+   for(const address of ['a','ab','x'.repeat(64)]) {
+     await http.post('/workspaces').set('Authorization',a).send({name:'Invalid length',slug:address}).expect(400);
+   }
+   const shortAddress=randomUUID().slice(0,3);
+   const shortest=await http.post('/workspaces').set('Authorization',a).send({name:'Minimum length',slug:shortAddress.toUpperCase()}).expect(201);
+   expect(shortest.body.slug).toBe(shortAddress);
+   const prefix='bounds-'+Date.now();
+   for(const length of [60,61,63]){
+     const address=prefix.padEnd(length,'a');
+     const res=await http.post('/workspaces').set('Authorization',a).send({name:'Valid length',slug:length===63?'  '+address.toUpperCase()+'  ':address.toUpperCase()}).expect(201);
+     expect(res.body.slug).toBe(address);
+   }
+   const normalized=await http.post('/workspaces').set('Authorization',a).send({name:'Normalized address',slug:'  '+prefix.toUpperCase()+'  '}).expect(201);
+   expect(normalized.body.slug).toBe(prefix);
  });
  it('rejects reserved and malformed addresses and serializes normalized slug creation',async()=>{
    const http=request(app.getHttpServer());
