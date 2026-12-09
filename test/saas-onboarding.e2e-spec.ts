@@ -277,7 +277,25 @@ describe('SaaS onboarding and public link', () => {
     ]);
     expect(res.headers['cache-control']).toBe('no-store');
     await http.get('/public/barbershops/' + draft.slug).expect(404);
-    await http.get('/public/barbershops/' + suspended.slug).expect(404);
+    const hidden = await http
+      .get('/public/barbershops/' + suspended.slug)
+      .expect(404);
+    expect(hidden.headers['cache-control']).toBe('no-store');
+    await http
+      .patch('/workspaces/' + suspended.id + '/publish')
+      .set('Authorization', b)
+      .expect(404);
+    await http
+      .patch('/workspaces/' + suspended.id)
+      .set('Authorization', b)
+      .send({ slug: 'replacement-address' })
+      .expect(404);
+    // Beta slug policy: suspension hides the profile but keeps its address reserved.
+    await http
+      .post('/workspaces')
+      .set('Authorization', a)
+      .send({ name: 'Replacement', slug: suspended.slug })
+      .expect(409);
     for (const q of ['', 'a', '%_', 'x'.repeat(81)])
       await http.get('/public/barbershops').query({ q }).expect(400);
     await http.get('/public/barbershops').expect(400);
