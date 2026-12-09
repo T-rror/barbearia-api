@@ -1,9 +1,11 @@
+import type { LoginResponse, IdResponse } from './response-contracts';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
-import request = require('supertest');
+import * as request from 'supertest';
+import { Server } from 'node:http';
 describe('Customer reservation ownership and concurrency', () => {
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let a: string, b: string;
   const date = '2034-02-02',
     time = '09:00';
@@ -28,7 +30,7 @@ describe('Customer reservation ownership and concurrency', () => {
         .post('/auth/signin')
         .send({ email, password })
         .expect(201);
-      return 'Bearer ' + res.body.accessToken;
+      return 'Bearer ' + (res.body as LoginResponse).accessToken;
     }
     a = await client('a');
     b = await client('b');
@@ -85,7 +87,7 @@ describe('Customer reservation ownership and concurrency', () => {
       .set('Authorization', winner)
       .expect(200);
     expect(mine.body).toHaveLength(1);
-    const id = mine.body[0].id;
+    const id = (mine.body as IdResponse[])[0].id;
     await http
       .patch('/appointment/mine/' + id + '/cancel')
       .set('Authorization', loser)

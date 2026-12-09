@@ -30,7 +30,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { Prisma, WorkspaceStatus } from '@prisma/client';
-import { Transform } from 'class-transformer';
+import { Transform, TransformFnParams } from 'class-transformer';
 import { PrismaService } from '../prisma/prisma.service';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthenticatedRequest } from '../common/types/authenticated-request';
@@ -49,8 +49,8 @@ import {
 
 class CreateWorkspaceDto {
   @IsString() @Length(2, 120) @Matches(/\S/) name: string;
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  @Transform(({ value }: TransformFnParams): unknown =>
+    typeof value === 'string' ? value.trim().toLowerCase() : (value as unknown),
   )
   @IsString()
   @Length(3, 63)
@@ -133,7 +133,7 @@ function normalizeSlug(value: string) {
     throw new BadRequestException('Endereço inválido ou reservado');
   return slug;
 }
-import { pilotAllowed, bookingAvailable } from './tenant-booking.policy';
+import { bookingAvailable } from './tenant-booking.policy';
 const fields = {
   id: true,
   name: true,
@@ -456,12 +456,14 @@ export class WorkspacesController {
       brand,
       services,
       professionals,
-      status,
-      bookingEnabled,
-      ...profile
+      name,
+      slug: address,
+      timezone,
     } = item;
     return {
-      ...profile,
+      name,
+      slug: address,
+      timezone,
       ...(brand ? { brand: publicBrand(brand, id) } : {}),
       ...(services.length ? { services } : {}),
       ...(professionals.length ? { professionals } : {}),

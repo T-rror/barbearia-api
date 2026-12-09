@@ -1,13 +1,21 @@
+import type {
+  LoginResponse,
+  WorkspaceResponse,
+  BrandResponse,
+  IdResponse,
+  CatalogResponse,
+} from './response-contracts';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import request = require('supertest');
+import * as request from 'supertest';
+import { Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
 
 describe('SaaS onboarding and public link', () => {
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let a: string, b: string;
   const slug = 'ci-barber-' + Date.now();
   beforeAll(async () => {
@@ -32,8 +40,8 @@ describe('SaaS onboarding and public link', () => {
         .post('/auth/signin')
         .send({ email, password })
         .expect(201);
-      expect(res.body.role).toBe('CLIENTE');
-      return 'Bearer ' + res.body.accessToken;
+      expect((res.body as LoginResponse).role).toBe('CLIENTE');
+      return 'Bearer ' + (res.body as LoginResponse).accessToken;
     }
     a = await client('saasa');
     b = await client('saasb');
@@ -52,11 +60,13 @@ describe('SaaS onboarding and public link', () => {
       .set('Authorization', a)
       .send({ name: 'CI Barber', slug, role: 'ADMIN' })
       .expect(201);
-    const id = created.body.id;
-    expect(created.body.slug).toBe(slug);
+    const id = (created.body as WorkspaceResponse).id;
+    expect((created.body as WorkspaceResponse).slug).toBe(slug);
     expect(
-      (await http.get('/auth/me').set('Authorization', a).expect(200)).body
-        .role,
+      (
+        (await http.get('/auth/me').set('Authorization', a).expect(200))
+          .body as LoginResponse
+      ).role,
     ).toBe('CLIENTE');
     await http.get('/public/barbershops/' + slug).expect(404);
     await http
@@ -95,7 +105,7 @@ describe('SaaS onboarding and public link', () => {
         .set('Authorization', a)
         .send({ name: 'Brand fixture', slug: address })
         .expect(201)
-    ).body;
+    ).body as WorkspaceResponse;
     const img =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2xkAAAAASUVORK5CYII=';
     const brand = {
@@ -143,7 +153,7 @@ describe('SaaS onboarding and public link', () => {
       .set('Authorization', a)
       .expect(200);
     const pub = await http.get('/public/barbershops/' + address).expect(200);
-    expect(pub.body.brand).toEqual(brand);
+    expect((pub.body as BrandResponse).brand).toEqual(brand);
     await http
       .patch('/workspaces/' + w.id + '/brand')
       .set('Authorization', a)
@@ -160,8 +170,10 @@ describe('SaaS onboarding and public link', () => {
       .send({ ...brand, gallery: [img] })
       .expect(200);
     expect(
-      (await http.get('/public/barbershops/' + address).expect(200)).body.brand
-        .gallery,
+      (
+        (await http.get('/public/barbershops/' + address).expect(200))
+          .body as BrandResponse
+      ).brand.gallery,
     ).toEqual([img]);
     await http
       .patch('/workspaces/' + w.id + '/brand')
@@ -169,8 +181,10 @@ describe('SaaS onboarding and public link', () => {
       .send({ ...brand, gallery: [] })
       .expect(200);
     expect(
-      (await http.get('/public/barbershops/' + address).expect(200)).body.brand
-        .gallery,
+      (
+        (await http.get('/public/barbershops/' + address).expect(200))
+          .body as BrandResponse
+      ).brand.gallery,
     ).toBeUndefined();
     const service = (
       await http
@@ -178,7 +192,7 @@ describe('SaaS onboarding and public link', () => {
         .set('Authorization', a)
         .send({ name: 'Corte teste', priceCents: 3000, durationMinutes: 30 })
         .expect(201)
-    ).body;
+    ).body as IdResponse;
     const servicePath =
       '/workspaces/' + w.id + '/catalog/services/' + service.id;
     await http
@@ -190,15 +204,19 @@ describe('SaaS onboarding and public link', () => {
     await http.delete(servicePath).set('Authorization', a).expect(200);
     expect(
       (
-        await http
-          .get('/workspaces/' + w.id + '/catalog')
-          .set('Authorization', a)
-          .expect(200)
-      ).body.services,
+        (
+          await http
+            .get('/workspaces/' + w.id + '/catalog')
+            .set('Authorization', a)
+            .expect(200)
+        ).body as CatalogResponse
+      ).services,
     ).toEqual([]);
     expect(
-      (await http.get('/public/barbershops/' + address).expect(200)).body
-        .services || [],
+      (
+        (await http.get('/public/barbershops/' + address).expect(200))
+          .body as CatalogResponse
+      ).services || [],
     ).toEqual([]);
     await http
       .patch(servicePath)
@@ -214,16 +232,14 @@ describe('SaaS onboarding and public link', () => {
     const removed = await http
       .get('/public/barbershops/' + address)
       .expect(200);
-    expect(removed.body.brand.photo).toBe('');
-    expect(removed.body.brand.logo).toBeUndefined();
-    await app
-      .get(PrismaService)
-      .workspace.update({
-        where: { id: w.id },
-        data: { brand: { ...brand, photo: '/imagens/corte1.jpg', logo: '' } },
-      });
+    expect((removed.body as BrandResponse).brand.photo).toBe('');
+    expect((removed.body as BrandResponse).brand.logo).toBeUndefined();
+    await app.get(PrismaService).workspace.update({
+      where: { id: w.id },
+      data: { brand: { ...brand, photo: '/imagens/corte1.jpg', logo: '' } },
+    });
     const legacy = await http.get('/public/barbershops/' + address).expect(200);
-    expect(legacy.body.brand.photo).toBe('');
+    expect((legacy.body as BrandResponse).brand.photo).toBe('');
   });
   it('search exposes only published profiles, never draft/suspended or private data', async () => {
     const http = request(app.getHttpServer()),
@@ -234,7 +250,7 @@ describe('SaaS onboarding and public link', () => {
         .set('Authorization', auth)
         .send({ name: prefix + ' ' + suffix, slug: prefix + '-' + suffix })
         .expect(201);
-      return r.body;
+      return r.body as WorkspaceResponse;
     };
     const visible = await make('visible', a),
       draft = await make('draft', b),
@@ -248,12 +264,10 @@ describe('SaaS onboarding and public link', () => {
       .set('Authorization', b)
       .expect(200);
     // Fixture-only status change in isolated CI DB; no public lifecycle API yet.
-    await app
-      .get(PrismaService)
-      .workspace.update({
-        where: { id: suspended.id },
-        data: { status: 'SUSPENDED' },
-      });
+    await app.get(PrismaService).workspace.update({
+      where: { id: suspended.id },
+      data: { status: 'SUSPENDED' },
+    });
     const res = await http
       .get('/public/barbershops')
       .query({ q: prefix.toUpperCase() })
@@ -283,7 +297,7 @@ describe('SaaS onboarding and public link', () => {
       .set('Authorization', a)
       .send({ name: 'Minimum length', slug: shortAddress.toUpperCase() })
       .expect(201);
-    expect(shortest.body.slug).toBe(shortAddress);
+    expect((shortest.body as WorkspaceResponse).slug).toBe(shortAddress);
     const prefix = 'bounds-' + Date.now();
     for (const length of [60, 61, 63]) {
       const address = prefix.padEnd(length, 'a');
@@ -298,7 +312,7 @@ describe('SaaS onboarding and public link', () => {
               : address.toUpperCase(),
         })
         .expect(201);
-      expect(res.body.slug).toBe(address);
+      expect((res.body as WorkspaceResponse).slug).toBe(address);
     }
     const normalized = await http
       .post('/workspaces')
@@ -308,7 +322,7 @@ describe('SaaS onboarding and public link', () => {
         slug: '  ' + prefix.toUpperCase() + '  ',
       })
       .expect(201);
-    expect(normalized.body.slug).toBe(prefix);
+    expect((normalized.body as WorkspaceResponse).slug).toBe(prefix);
   });
   it('rejects reserved and malformed addresses and serializes normalized slug creation', async () => {
     const http = request(app.getHttpServer());
@@ -339,7 +353,7 @@ describe('SaaS onboarding and public link', () => {
     ]);
     expect(responses.map((x) => x.status).sort()).toEqual([201, 409]);
     const winner = responses.find((x) => x.status === 201)!;
-    expect(winner.body.slug).toBe(address);
+    expect((winner.body as WorkspaceResponse).slug).toBe(address);
     await http.get('/public/barbershops/' + address).expect(404);
   });
 });

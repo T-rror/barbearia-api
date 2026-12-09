@@ -34,7 +34,7 @@ describe('Workspace slug contract', () => {
       await controller.create(req, { name: 'Fixture', slug });
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ slug: normalized }),
+          data: expect.objectContaining({ slug: normalized }) as unknown,
         }),
       );
     },

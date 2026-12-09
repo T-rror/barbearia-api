@@ -1,12 +1,23 @@
+import type {
+  LoginResponse,
+  WorkspaceResponse,
+  IdResponse,
+  ProfileResponse,
+  BookingEnabledResponse,
+  AvailabilityResponse,
+  BookingResponse,
+  OperationsResponse,
+} from './response-contracts';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
-import request = require('supertest');
+import * as request from 'supertest';
+import { Server } from 'node:http';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('tenant booking pilot', () => {
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let previous: string | undefined;
   beforeAll(async () => {
     const url = new URL(process.env.DATABASE_URL || '');
@@ -38,8 +49,14 @@ describe('tenant booking pilot', () => {
         .expect(201);
       return (
         'Bearer ' +
-        (await http.post('/auth/signin').send({ email, password }).expect(201))
-          .body.accessToken
+        (
+          (
+            await http
+              .post('/auth/signin')
+              .send({ email, password })
+              .expect(201)
+          ).body as LoginResponse
+        ).accessToken
       );
     }
     const a = await user('owner-a'),
@@ -53,21 +70,21 @@ describe('tenant booking pilot', () => {
           .set('Authorization', auth)
           .send({ name: label, slug: label + '-' + suffix })
           .expect(201)
-      ).body;
+      ).body as WorkspaceResponse;
       const s = (
         await http
           .post('/workspaces/' + w.id + '/catalog/services')
           .set('Authorization', auth)
           .send({ name: 'Corte', priceCents: 4500, durationMinutes: 30 })
           .expect(201)
-      ).body;
+      ).body as IdResponse;
       const p = (
         await http
           .post('/workspaces/' + w.id + '/catalog/professionals')
           .set('Authorization', auth)
           .send({ name: 'Barber' })
           .expect(201)
-      ).body;
+      ).body as IdResponse;
       await http
         .patch('/workspaces/' + w.id + '/publish')
         .set('Authorization', auth)
@@ -87,7 +104,7 @@ describe('tenant booking pilot', () => {
     const wa = await space(a, 'alpha'),
       wb = await space(b, 'beta');
     const me = (await http.get('/auth/me').set('Authorization', a).expect(200))
-      .body;
+      .body as ProfileResponse;
     expect(me.role).toBe('CLIENTE');
     expect(me.memberships[0].role).toBe('OWNER');
     const date = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
@@ -99,14 +116,22 @@ describe('tenant booking pilot', () => {
       time: '09:00',
     };
     expect(
-      (await http.get(root + wa.slug).expect(200)).body.bookingEnabled,
+      (
+        (await http.get(root + wa.slug).expect(200))
+          .body as BookingEnabledResponse
+      ).bookingEnabled,
     ).toBe(true);
     const availability = await http
       .get(root + wa.slug + '/availability')
       .query({ serviceId: wa.s.id, professionalId: wa.p.id, date })
       .expect(200);
-    expect(availability.body.slots).toContain('09:00');
-    expect(Object.keys(availability.body)).toEqual(['date', 'slots']);
+    expect((availability.body as AvailabilityResponse).slots).toContain(
+      '09:00',
+    );
+    expect(Object.keys(availability.body as AvailabilityResponse)).toEqual([
+      'date',
+      'slots',
+    ]);
     await http
       .post(root + wa.slug + '/bookings')
       .send(dto)
@@ -149,18 +174,20 @@ describe('tenant booking pilot', () => {
     ).toHaveLength(1);
     expect(
       (
-        await http
-          .get('/bookings/mine')
-          .set('Authorization', winnerAuth)
-          .expect(200)
-      ).body.some((x) => x.id === winner.body.id),
+        (
+          await http
+            .get('/bookings/mine')
+            .set('Authorization', winnerAuth)
+            .expect(200)
+        ).body as BookingResponse[]
+      ).some((x) => x.id === (winner.body as IdResponse).id),
     ).toBe(true);
     await http
-      .patch('/bookings/mine/' + winner.body.id + '/cancel')
+      .patch('/bookings/mine/' + (winner.body as IdResponse).id + '/cancel')
       .set('Authorization', loserAuth)
       .expect(404);
     await http
-      .patch('/bookings/mine/' + winner.body.id + '/cancel')
+      .patch('/bookings/mine/' + (winner.body as IdResponse).id + '/cancel')
       .set('Authorization', winnerAuth)
       .expect(200);
     const booked = await http
@@ -169,30 +196,34 @@ describe('tenant booking pilot', () => {
       .send(dto)
       .expect(201);
     await http
-      .patch('/bookings/mine/' + booked.body.id + '/reschedule')
+      .patch('/bookings/mine/' + (booked.body as IdResponse).id + '/reschedule')
       .set('Authorization', c)
       .send({ date, time: '10:00' })
       .expect(404);
     await http
-      .patch('/bookings/mine/' + booked.body.id + '/reschedule')
+      .patch('/bookings/mine/' + (booked.body as IdResponse).id + '/reschedule')
       .set('Authorization', d)
       .send({ date, time: '10:00' })
       .expect(200);
     await http
-      .patch('/workspaces/' + wa.id + '/bookings/' + booked.body.id)
+      .patch(
+        '/workspaces/' + wa.id + '/bookings/' + (booked.body as IdResponse).id,
+      )
       .set('Authorization', a)
       .send({ status: 'CONCLUIDO' })
       .expect(404);
     const db = app.get(PrismaService);
     await db.tenantBooking.update({
-      where: { id: booked.body.id },
+      where: { id: (booked.body as IdResponse).id },
       data: {
         startAt: new Date(Date.now() - 7200000),
         endAt: new Date(Date.now() - 5400000),
       },
     });
     await http
-      .patch('/workspaces/' + wa.id + '/bookings/' + booked.body.id)
+      .patch(
+        '/workspaces/' + wa.id + '/bookings/' + (booked.body as IdResponse).id,
+      )
       .set('Authorization', a)
       .send({ status: 'CONCLUIDO' })
       .expect(200);
@@ -206,7 +237,7 @@ describe('tenant booking pilot', () => {
       .expect(404);
     const receipt = {
       id: randomUUID(),
-      bookingId: booked.body.id,
+      bookingId: (booked.body as IdResponse).id,
       method: 'DINHEIRO',
     };
     await http
@@ -244,7 +275,7 @@ describe('tenant booking pilot', () => {
       .set('Authorization', a)
       .query({ from: now, to: now })
       .expect(200);
-    expect(summary.body.cash).toMatchObject({
+    expect((summary.body as OperationsResponse).cash).toMatchObject({
       receiptsCents: 4500,
       expensesCents: 1200,
       netCents: 3300,
@@ -265,26 +296,27 @@ describe('tenant booking pilot', () => {
       .set('Authorization', a)
       .query({ from: now, to: now })
       .expect(200);
-    expect(summary.body.cash.netCents).toBe(4500);
-    expect(summary.body.ledger).toHaveLength(3);
+    expect((summary.body as OperationsResponse).cash.netCents).toBe(4500);
+    expect((summary.body as OperationsResponse).ledger).toHaveLength(3);
     const otherSummary = await http
       .get('/workspaces/' + wb.id + '/operations')
       .set('Authorization', b)
       .query({ from: now, to: now })
       .expect(200);
-    expect(otherSummary.body.cash.netCents).toBe(0);
+    expect((otherSummary.body as OperationsResponse).cash.netCents).toBe(0);
     // Customer and owner scopes must never be inferred from the currently viewed shop.
     const ca = (
       await http.get('/bookings/mine').set('Authorization', c).expect(200)
-    ).body;
+    ).body as BookingResponse[];
     const da = (
       await http.get('/bookings/mine').set('Authorization', d).expect(200)
-    ).body;
+    ).body as BookingResponse[];
     expect(
       ca.map((x) => x.id).filter((id) => da.some((y) => y.id === id)),
     ).toEqual([]);
     const betaBooking = ca.find((x) => x.workspace.slug === wb.slug);
     expect(betaBooking).toBeDefined();
+    if (!betaBooking) throw new Error('Missing beta booking fixture');
     await http
       .patch('/bookings/mine/' + betaBooking.id + '/reschedule')
       .set('Authorization', d)
@@ -315,11 +347,13 @@ describe('tenant booking pilot', () => {
       .expect(404);
     expect(
       (
-        await http
-          .get('/workspaces/' + wb.id + '/bookings')
-          .set('Authorization', b)
-          .expect(200)
-      ).body.map((x) => x.id),
+        (
+          await http
+            .get('/workspaces/' + wb.id + '/bookings')
+            .set('Authorization', b)
+            .expect(200)
+        ).body as BookingResponse[]
+      ).map((x) => x.id),
     ).toEqual([betaBooking.id]);
     await http
       .patch('/workspaces/' + wa.id + '/booking-settings')

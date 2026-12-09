@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import {
   signinDTO,
   signUpDTO,
@@ -8,10 +8,9 @@ import {
 } from './dtos/auth';
 import { AuthService } from './auth.service';
 
-import e from 'express';
+import { AuthenticatedRequest } from '../common/types/authenticated-request';
 
 import { Public } from 'src/common/decorators/public.decorator';
-import { get } from 'http';
 
 @Controller('auth')
 export class AuthController {
@@ -29,12 +28,15 @@ export class AuthController {
     return this.authService.signin(body);
   }
   @Get('me')
-  async me(@Req() req) {
+  async me(@Req() req: AuthenticatedRequest) {
     return this.authService.me(req.user.id);
   }
 
   @Post('change-password')
-  async changePassword(@Req() req, @Body() dto: ChangePasswordDto) {
+  async changePassword(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: ChangePasswordDto,
+  ) {
     return this.authService.changePassword(
       req.user.id,
       dto.currentPassword,

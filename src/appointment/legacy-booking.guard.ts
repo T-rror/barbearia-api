@@ -5,10 +5,12 @@ import {
   Injectable,
 } from '@nestjs/common';
 
+import { Request } from 'express';
+
 @Injectable()
 export class LegacyBookingGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest();
+    const req = context.switchToHttp().getRequest<Request>();
     const tenantKeys = [
       'workspace',
       'workspaceId',

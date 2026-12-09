@@ -1,11 +1,13 @@
+import type { LoginResponse } from './response-contracts';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import request = require('supertest');
+import * as request from 'supertest';
+import { Server } from 'node:http';
 import { randomUUID } from 'crypto';
 describe('password recovery and revocation', () => {
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   const original = {
     key: process.env.RESEND_API_KEY,
     from: process.env.PASSWORD_RESET_FROM,
@@ -46,9 +48,11 @@ describe('password recovery and revocation', () => {
       .post('/auth/signup')
       .send({ email, name: 'Fixture', phone: '21999999999', password: old })
       .expect(201);
-    const signin = async (password) =>
-      (await http.post('/auth/signin').send({ email, password }).expect(201))
-        .body.accessToken;
+    const signin = async (password: string) =>
+      (
+        (await http.post('/auth/signin').send({ email, password }).expect(201))
+          .body as LoginResponse
+      ).accessToken;
     const first = await signin(old);
     await http
       .post('/auth/change-password')
@@ -73,12 +77,13 @@ describe('password recovery and revocation', () => {
     let token = '';
     const delivery = jest
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (_url, options) => {
-        if (!options?.body) throw Error('Missing email fixture body');
-        const data = JSON.parse(String(options.body));
+      .mockImplementation((_url, options) => {
+        if (typeof options?.body !== 'string')
+          throw Error('Missing email fixture body');
+        const data = JSON.parse(options.body) as { to: string[]; text: string };
         expect(data.to).toEqual([email]);
         token = /token=([a-f0-9]{64})/.exec(data.text)?.[1] || '';
-        return new Response('{}', { status: 200 });
+        return Promise.resolve(new Response('{}', { status: 200 }));
       });
     try {
       await http

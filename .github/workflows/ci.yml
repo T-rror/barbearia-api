@@ -39,6 +39,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run prisma:generate
+      - run: npm run lint
+      - run: npm exec -- tsc --noEmit
       - run: npm exec -- prisma migrate deploy
       - run: npm run check
       - run: npm run test:e2e -- --runInBand

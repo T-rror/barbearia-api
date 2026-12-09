@@ -5,7 +5,7 @@ export interface AuthenticatedRequest extends Request {
   user: {
     id: string;
     email: string;
-    role?: string;
+    role: string;
     // outros campos que você decodifica no JWT
   };
 }

@@ -37,7 +37,7 @@ export class AppointmentController {
     @Req() req: AuthenticatedRequest,
   ) {
     const userId = req.user.id;
-    const appointment = await this.appointmentService.create(body, userId);
+    await this.appointmentService.create(body, userId);
     return { message: 'Agendamento criado com sucesso!' };
   }
 
@@ -45,7 +45,7 @@ export class AppointmentController {
   @UseGuards(AuthGuard, new RolesGuard(['ADMIN', 'BARBEIRO']))
   @Post('admin')
   async createByAdmin(@Body() dto: CreateAppointmentAdminDto) {
-    const appointment = await this.appointmentService.createByAdmin(dto);
+    await this.appointmentService.createByAdmin(dto);
     return { message: 'Agendamento criado por barbeiro!' };
   }
 

@@ -2,10 +2,11 @@ import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AuthController } from '../src/auth/auth.controller';
 import { AuthService } from '../src/auth/auth.service';
-import request = require('supertest');
+import * as request from 'supertest';
+import { Server } from 'node:http';
 
 describe('Auth HTTP contract', () => {
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   const signin = jest.fn();
   beforeAll(async () => {
     const module = await Test.createTestingModule({

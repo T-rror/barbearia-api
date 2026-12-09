@@ -3,7 +3,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { passwordSessionKey } from './password-session';
 
 describe('AuthService', () => {
   const findUnique = jest.fn();
@@ -30,8 +29,8 @@ describe('AuthService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           role: 'CLIENTE',
-          password: expect.not.stringMatching(/^example-password$/),
-        }),
+          password: expect.not.stringMatching(/^example-password$/) as unknown,
+        }) as unknown,
       }),
     );
   });
@@ -95,7 +94,7 @@ describe('AuthService', () => {
       email: 'client@example.test',
       name: 'Client',
       role: 'CLIENTE',
-      sessionKey: expect.any(String),
+      sessionKey: expect.any(String) as unknown,
     });
   });
 });
