@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { OAuth2Client } from 'google-auth-library';
 
 describe('AuthService', () => {
   const findUnique = jest.fn();
@@ -96,5 +97,118 @@ describe('AuthService', () => {
       role: 'CLIENTE',
       sessionKey: expect.any(String) as unknown,
     });
+  });
+});
+
+describe('Google sign-in', () => {
+  const findUnique = jest.fn();
+  const findFirst = jest.fn();
+  const updateMany = jest.fn();
+  const create = jest.fn();
+  const signAsync = jest.fn();
+  const service = new AuthService(
+    {
+      user: { findUnique, findFirst, updateMany, create },
+    } as unknown as PrismaService,
+    { signAsync } as unknown as JwtService,
+  );
+  const payload = {
+    sub: 'google-subject',
+    email: 'client@example.test',
+    email_verified: true,
+    name: 'Google Client',
+  };
+  let verify: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    process.env.GOOGLE_CLIENT_ID = 'fixture-client-id';
+    verify = jest
+      .spyOn(OAuth2Client.prototype, 'verifyIdToken')
+      .mockResolvedValue({
+        getPayload: () => payload,
+      } as never);
+    signAsync.mockResolvedValue('google-access-token');
+  });
+  afterEach(() => {
+    verify.mockRestore();
+    delete process.env.GOOGLE_CLIENT_ID;
+  });
+
+  it('asks for a phone before creating a new account', async () => {
+    findUnique.mockResolvedValue(null);
+    await expect(service.googleSignIn('fixture-id-token')).resolves.toEqual({
+      requiresPhone: true,
+    });
+    expect(verify).toHaveBeenCalledWith({
+      idToken: 'fixture-id-token',
+      audience: 'fixture-client-id',
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(signAsync).not.toHaveBeenCalled();
+  });
+
+  it('creates a client with the verified identity and supplied phone', async () => {
+    findUnique.mockResolvedValue(null);
+    create.mockResolvedValue({
+      id: 'google-user',
+      name: payload.name,
+      email: payload.email,
+      phone: '21999999999',
+      role: 'CLIENTE',
+      password: 'created-password-hash',
+      googleSub: payload.sub,
+      createdAt: new Date(),
+    });
+    await expect(
+      service.googleSignIn('fixture-id-token', '21999999999'),
+    ).resolves.toEqual({ accessToken: 'google-access-token', role: 'CLIENTE' });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        email: payload.email,
+        name: payload.name,
+        phone: '21999999999',
+        googleSub: payload.sub,
+        role: 'CLIENTE',
+        password: expect.any(String) as unknown,
+      }) as unknown,
+    });
+  });
+
+  it('links an existing verified-email account to its Google subject', async () => {
+    const user = {
+      id: 'existing-user',
+      name: 'Existing Client',
+      email: payload.email,
+      role: 'CLIENTE',
+      password: 'existing-hash',
+      googleSub: null,
+    };
+    findUnique.mockResolvedValueOnce(null);
+    findFirst.mockResolvedValue(user);
+    updateMany.mockResolvedValue({ count: 1 });
+    await expect(service.googleSignIn('fixture-id-token')).resolves.toEqual({
+      accessToken: 'google-access-token',
+      role: 'CLIENTE',
+    });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { email: { equals: payload.email, mode: 'insensitive' } },
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: user.id, googleSub: null },
+      data: { googleSub: payload.sub },
+    });
+  });
+
+  it('rejects a Google identity without a verified e-mail', async () => {
+    verify.mockResolvedValue({
+      getPayload: () => ({ ...payload, email_verified: false }),
+    } as never);
+    await expect(
+      service.googleSignIn('fixture-id-token'),
+    ).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(findUnique).not.toHaveBeenCalled();
   });
 });

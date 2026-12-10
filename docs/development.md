@@ -14,6 +14,11 @@ npm exec -- prisma migrate deploy
 npm run start:dev
 ```
 API: http://localhost:3001. Execute migrations apenas contra a base local confirmada.
+
+## Login Google e recuperação de senha
+Crie um OAuth Client ID do tipo Web no Google Cloud Console. Configure as origens JavaScript autorizadas para os domínios usados pelo app. Use o mesmo Client ID em `GOOGLE_CLIENT_ID` (API) e `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (app). O servidor valida a credencial Google, a audiência e o e-mail verificado antes de criar ou vincular uma conta. Novas contas Google informam telefone antes do cadastro.
+
+Para recuperação, configure `RESEND_API_KEY`, `PASSWORD_RESET_FROM` (domínio verificado no Resend) e `PASSWORD_RESET_APP_URL` (origem HTTPS do app). Sem essas variáveis, a solicitação permanece indisponível. Tokens expiram em 20 minutos e são de uso único.
 ## Validação
 ```bash
 npm run prisma:generate
