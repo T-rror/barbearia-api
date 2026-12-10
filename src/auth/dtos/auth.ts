@@ -1,4 +1,5 @@
 import {
+  IsOptional,
   IsEmail,
   IsNotEmpty,
   IsString,
@@ -33,6 +34,18 @@ export class signinDTO {
   @IsString()
   @IsNotEmpty()
   password: string;
+}
+
+export class GoogleSignInDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(10000)
+  credential: string;
+
+  @IsString()
+  @Matches(/^\(?\d{2}\)?\s?\d{4,5}-?\d{4}$/)
+  @IsOptional()
+  phone?: string;
 }
 
 export class ChangePasswordDto {

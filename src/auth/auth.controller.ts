@@ -5,6 +5,7 @@ import {
   ChangePasswordDto,
   RequestPasswordResetDto,
   ResetPasswordDto,
+  GoogleSignInDto,
 } from './dtos/auth';
 import { AuthService } from './auth.service';
 
@@ -26,6 +27,12 @@ export class AuthController {
   @Post('signin')
   async signin(@Body() body: signinDTO) {
     return this.authService.signin(body);
+  }
+
+  @Public()
+  @Post('google')
+  async google(@Body() body: GoogleSignInDto) {
+    return this.authService.googleSignIn(body.credential, body.phone);
   }
   @Get('me')
   async me(@Req() req: AuthenticatedRequest) {

@@ -12,9 +12,11 @@ import { signinDTO, signUpDTO } from './dtos/auth';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma, Role } from '@prisma/client';
+import { OAuth2Client } from 'google-auth-library';
 
 @Injectable()
 export class AuthService {
+  private readonly googleClient = new OAuth2Client();
   constructor(
     private prismaService: PrismaService,
     private jwtService: JwtService,
@@ -100,6 +102,86 @@ export class AuthService {
       accessToken,
       role: user.role,
     };
+  }
+
+  async googleSignIn(credential: string, phone?: string) {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId)
+      throw new ServiceUnavailableException('Login Google indisponível.');
+
+    let claims;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: credential,
+        audience: clientId,
+      });
+      claims = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Credencial Google inválida.');
+    }
+    if (
+      !claims?.sub ||
+      !claims.email ||
+      !(claims.email_verified === true || claims.email_verified === 'true')
+    )
+      throw new UnauthorizedException('Conta Google não verificada.');
+
+    const email = claims.email.trim().toLowerCase();
+    let user = await this.prismaService.user.findUnique({
+      where: { googleSub: claims.sub },
+    });
+    if (!user) {
+      user = await this.prismaService.user.findUnique({ where: { email } });
+      if (user) {
+        if (user.googleSub && user.googleSub !== claims.sub)
+          throw new UnauthorizedException('Não foi possível entrar com Google.');
+        if (!user.googleSub) {
+          try {
+            const linked = await this.prismaService.user.updateMany({
+              where: { id: user.id, googleSub: null },
+              data: { googleSub: claims.sub },
+            });
+            if (!linked.count)
+              throw new UnauthorizedException('Não foi possível entrar com Google.');
+            user.googleSub = claims.sub;
+          } catch (error) {
+            if (error instanceof UnauthorizedException) throw error;
+            throw new UnauthorizedException('Não foi possível entrar com Google.');
+          }
+        }
+      } else {
+        if (!phone) return { requiresPhone: true };
+        const hashedPassword = await bcrypt.hash(randomBytes(48).toString('hex'), 12);
+        try {
+          user = await this.prismaService.user.create({
+            data: {
+              name: claims.name?.trim().slice(0, 120) || email,
+              email,
+              phone,
+              password: hashedPassword,
+              googleSub: claims.sub,
+              role: Role.CLIENTE,
+            },
+          });
+        } catch (error) {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2002'
+          )
+            throw new UnauthorizedException('Não foi possível entrar com Google.');
+          throw error;
+        }
+      }
+    }
+
+    const accessToken = await this.jwtService.signAsync({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      sessionKey: passwordSessionKey(user.password),
+    });
+    return { accessToken, role: user.role };
   }
 
   async me(id: string) {
