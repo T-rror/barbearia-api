@@ -12,7 +12,7 @@ import { signinDTO, signUpDTO } from './dtos/auth';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma, Role } from '@prisma/client';
-import { OAuth2Client } from 'google-auth-library';
+import { OAuth2Client, type TokenPayload } from 'google-auth-library';
 
 @Injectable()
 export class AuthService {
@@ -109,7 +109,7 @@ export class AuthService {
     if (!clientId)
       throw new ServiceUnavailableException('Login Google indisponível.');
 
-    let claims;
+    let claims: TokenPayload | undefined;
     try {
       const ticket = await this.googleClient.verifyIdToken({
         idToken: credential,
@@ -119,11 +119,7 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('Credencial Google inválida.');
     }
-    if (
-      !claims?.sub ||
-      !claims.email ||
-      !(claims.email_verified === true || claims.email_verified === 'true')
-    )
+    if (!claims?.sub || !claims.email || claims.email_verified !== true)
       throw new UnauthorizedException('Conta Google não verificada.');
 
     const email = claims.email.trim().toLowerCase();
@@ -134,7 +130,9 @@ export class AuthService {
       user = await this.prismaService.user.findUnique({ where: { email } });
       if (user) {
         if (user.googleSub && user.googleSub !== claims.sub)
-          throw new UnauthorizedException('Não foi possível entrar com Google.');
+          throw new UnauthorizedException(
+            'Não foi possível entrar com Google.',
+          );
         if (!user.googleSub) {
           try {
             const linked = await this.prismaService.user.updateMany({
@@ -142,16 +140,23 @@ export class AuthService {
               data: { googleSub: claims.sub },
             });
             if (!linked.count)
-              throw new UnauthorizedException('Não foi possível entrar com Google.');
+              throw new UnauthorizedException(
+                'Não foi possível entrar com Google.',
+              );
             user.googleSub = claims.sub;
           } catch (error) {
             if (error instanceof UnauthorizedException) throw error;
-            throw new UnauthorizedException('Não foi possível entrar com Google.');
+            throw new UnauthorizedException(
+              'Não foi possível entrar com Google.',
+            );
           }
         }
       } else {
         if (!phone) return { requiresPhone: true };
-        const hashedPassword = await bcrypt.hash(randomBytes(48).toString('hex'), 12);
+        const hashedPassword = await bcrypt.hash(
+          randomBytes(48).toString('hex'),
+          12,
+        );
         try {
           user = await this.prismaService.user.create({
             data: {
@@ -168,7 +173,9 @@ export class AuthService {
             error instanceof Prisma.PrismaClientKnownRequestError &&
             error.code === 'P2002'
           )
-            throw new UnauthorizedException('Não foi possível entrar com Google.');
+            throw new UnauthorizedException(
+              'Não foi possível entrar com Google.',
+            );
           throw error;
         }
       }

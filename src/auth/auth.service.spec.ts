@@ -120,9 +120,11 @@ describe('Google sign-in', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     process.env.GOOGLE_CLIENT_ID = 'fixture-client-id';
-    verify = jest.spyOn(OAuth2Client.prototype, 'verifyIdToken').mockResolvedValue({
-      getPayload: () => payload,
-    } as never);
+    verify = jest
+      .spyOn(OAuth2Client.prototype, 'verifyIdToken')
+      .mockResolvedValue({
+        getPayload: () => payload,
+      } as never);
     signAsync.mockResolvedValue('google-access-token');
   });
   afterEach(() => {
@@ -145,7 +147,16 @@ describe('Google sign-in', () => {
 
   it('creates a client with the verified identity and supplied phone', async () => {
     findUnique.mockResolvedValue(null);
-    create.mockImplementation(({ data }) => Promise.resolve({ id: 'google-user', ...data }));
+    create.mockResolvedValue({
+      id: 'google-user',
+      name: payload.name,
+      email: payload.email,
+      phone: '21999999999',
+      role: 'CLIENTE',
+      password: 'created-password-hash',
+      googleSub: payload.sub,
+      createdAt: new Date(),
+    });
     await expect(
       service.googleSignIn('fixture-id-token', '21999999999'),
     ).resolves.toEqual({ accessToken: 'google-access-token', role: 'CLIENTE' });
@@ -183,8 +194,12 @@ describe('Google sign-in', () => {
   });
 
   it('rejects a Google identity without a verified e-mail', async () => {
-    verify.mockResolvedValue({ getPayload: () => ({ ...payload, email_verified: false }) } as never);
-    await expect(service.googleSignIn('fixture-id-token')).rejects.toMatchObject({
+    verify.mockResolvedValue({
+      getPayload: () => ({ ...payload, email_verified: false }),
+    } as never);
+    await expect(
+      service.googleSignIn('fixture-id-token'),
+    ).rejects.toMatchObject({
       status: 401,
     });
     expect(findUnique).not.toHaveBeenCalled();
