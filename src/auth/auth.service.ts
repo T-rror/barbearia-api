@@ -23,11 +23,12 @@ export class AuthService {
   ) {}
 
   async signup(data: signUpDTO) {
+    const email = data.email.trim().toLowerCase();
     if (Buffer.byteLength(data.password, 'utf8') > 72)
       throw new BadRequestException('Senha excede 72 bytes');
     const userAlreadyExists = await this.prismaService.user.findUnique({
       where: {
-        email: data.email,
+        email,
       },
     });
 
@@ -41,7 +42,7 @@ export class AuthService {
       .create({
         data: {
           name: data.name,
-          email: data.email,
+          email,
           phone: data.phone,
           password: hashedPassword,
           role: Role.CLIENTE,
@@ -76,7 +77,7 @@ export class AuthService {
   async signin(data: signinDTO) {
     const user = await this.prismaService.user.findUnique({
       where: {
-        email: data.email,
+        email: data.email.trim().toLowerCase(),
       },
     });
 
@@ -127,7 +128,9 @@ export class AuthService {
       where: { googleSub: claims.sub },
     });
     if (!user) {
-      user = await this.prismaService.user.findUnique({ where: { email } });
+      user = await this.prismaService.user.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' } },
+      });
       if (user) {
         if (user.googleSub && user.googleSub !== claims.sub)
           throw new UnauthorizedException(
@@ -366,7 +369,7 @@ export class AuthService {
   }
   async checkEmail(email: string) {
     const user = await this.prismaService.user.findUnique({
-      where: { email },
+      where: { email: email.trim().toLowerCase() },
     });
 
     return {

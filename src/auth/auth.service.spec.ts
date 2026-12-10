@@ -102,11 +102,14 @@ describe('AuthService', () => {
 
 describe('Google sign-in', () => {
   const findUnique = jest.fn();
+  const findFirst = jest.fn();
   const updateMany = jest.fn();
   const create = jest.fn();
   const signAsync = jest.fn();
   const service = new AuthService(
-    { user: { findUnique, updateMany, create } } as unknown as PrismaService,
+    {
+      user: { findUnique, findFirst, updateMany, create },
+    } as unknown as PrismaService,
     { signAsync } as unknown as JwtService,
   );
   const payload = {
@@ -181,11 +184,15 @@ describe('Google sign-in', () => {
       password: 'existing-hash',
       googleSub: null,
     };
-    findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(user);
+    findUnique.mockResolvedValueOnce(null);
+    findFirst.mockResolvedValue(user);
     updateMany.mockResolvedValue({ count: 1 });
     await expect(service.googleSignIn('fixture-id-token')).resolves.toEqual({
       accessToken: 'google-access-token',
       role: 'CLIENTE',
+    });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { email: { equals: payload.email, mode: 'insensitive' } },
     });
     expect(updateMany).toHaveBeenCalledWith({
       where: { id: user.id, googleSub: null },

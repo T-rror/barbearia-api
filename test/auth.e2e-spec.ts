@@ -8,10 +8,11 @@ import { Server } from 'node:http';
 describe('Auth HTTP contract', () => {
   let app: INestApplication<Server>;
   const signin = jest.fn();
+  const googleSignIn = jest.fn();
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: { signin } }],
+      providers: [{ provide: AuthService, useValue: { signin, googleSignIn } }],
     }).compile();
     app = module.createNestApplication();
     app.useGlobalPipes(new ValidationPipe());
@@ -40,5 +41,23 @@ describe('Auth HTTP contract', () => {
       .send({ email: 'client@example.test', password: 'example-password' })
       .expect(201)
       .expect({ accessToken: 'fixture-token', role: 'CLIENTE' });
+  });
+
+  it('rejects a Google login without a credential', async () => {
+    await request(app.getHttpServer())
+      .post('/auth/google')
+      .send({ phone: '21999999999' })
+      .expect(400);
+    expect(googleSignIn).not.toHaveBeenCalled();
+  });
+
+  it('passes the Google credential and optional phone to the service', async () => {
+    googleSignIn.mockResolvedValue({ requiresPhone: true });
+    await request(app.getHttpServer())
+      .post('/auth/google')
+      .send({ credential: 'fixture-id-token' })
+      .expect(201)
+      .expect({ requiresPhone: true });
+    expect(googleSignIn).toHaveBeenCalledWith('fixture-id-token', undefined);
   });
 });
