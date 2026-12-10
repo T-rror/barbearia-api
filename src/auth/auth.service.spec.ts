@@ -167,7 +167,7 @@ describe('Google sign-in', () => {
         phone: '21999999999',
         googleSub: payload.sub,
         role: 'CLIENTE',
-        password: expect.any(String),
+        password: expect.any(String) as unknown,
       }) as unknown,
     });
   });
