@@ -226,9 +226,9 @@ describe('Google sign-in', () => {
     } as never);
     findUnique.mockResolvedValue(null);
     findMany.mockResolvedValue([{ id: 'existing-user', googleSub: null }]);
-    await expect(service.googleSignIn('fixture-id-token')).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
+    await expect(
+      service.googleSignIn('fixture-id-token'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(updateMany).not.toHaveBeenCalled();
     expect(signAsync).not.toHaveBeenCalled();
   });
@@ -236,9 +236,9 @@ describe('Google sign-in', () => {
   it('fails closed when case-insensitive email matches multiple accounts', async () => {
     findUnique.mockResolvedValue(null);
     findMany.mockResolvedValue([{ id: 'first' }, { id: 'second' }]);
-    await expect(service.googleSignIn('fixture-id-token')).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
+    await expect(
+      service.googleSignIn('fixture-id-token'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(updateMany).not.toHaveBeenCalled();
     expect(signAsync).not.toHaveBeenCalled();
   });

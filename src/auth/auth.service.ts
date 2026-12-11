@@ -141,7 +141,9 @@ export class AuthService {
       if (user) {
         // A verified third-party email can change owners after Google verified it.
         if (!email.endsWith('@gmail.com') && !claims.hd)
-          throw new UnauthorizedException('Não foi possível entrar com Google.');
+          throw new UnauthorizedException(
+            'Não foi possível entrar com Google.',
+          );
         if (user.googleSub && user.googleSub !== claims.sub)
           throw new UnauthorizedException(
             'Não foi possível entrar com Google.',
