@@ -69,6 +69,24 @@ describe('AuthService', () => {
     );
   });
 
+  it('preserves password login for accounts with historical mixed-case email', async () => {
+    const password = 'example-password';
+    findUnique.mockResolvedValue({
+      id: 'fixture',
+      email: 'Client@example.test',
+      name: 'Client',
+      role: 'CLIENTE',
+      password: await bcrypt.hash(password, 4),
+    });
+    signAsync.mockResolvedValue('fixture-token');
+    await expect(
+      service.signin({ email: 'Client@example.test', password }),
+    ).resolves.toEqual({ accessToken: 'fixture-token', role: 'CLIENTE' });
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { email: 'Client@example.test' },
+    });
+  });
+
   it('rejects unknown credentials', async () => {
     findUnique.mockResolvedValue(null);
     await expect(
@@ -102,19 +120,19 @@ describe('AuthService', () => {
 
 describe('Google sign-in', () => {
   const findUnique = jest.fn();
-  const findFirst = jest.fn();
+  const findMany = jest.fn();
   const updateMany = jest.fn();
   const create = jest.fn();
   const signAsync = jest.fn();
   const service = new AuthService(
     {
-      user: { findUnique, findFirst, updateMany, create },
+      user: { findUnique, findMany, updateMany, create },
     } as unknown as PrismaService,
     { signAsync } as unknown as JwtService,
   );
   const payload = {
     sub: 'google-subject',
-    email: 'client@example.test',
+    email: 'client@gmail.com',
     email_verified: true,
     name: 'Google Client',
   };
@@ -128,6 +146,7 @@ describe('Google sign-in', () => {
       .mockResolvedValue({
         getPayload: () => payload,
       } as never);
+    findMany.mockResolvedValue([]);
     signAsync.mockResolvedValue('google-access-token');
   });
   afterEach(() => {
@@ -185,19 +204,43 @@ describe('Google sign-in', () => {
       googleSub: null,
     };
     findUnique.mockResolvedValueOnce(null);
-    findFirst.mockResolvedValue(user);
+    findMany.mockResolvedValue([user]);
     updateMany.mockResolvedValue({ count: 1 });
     await expect(service.googleSignIn('fixture-id-token')).resolves.toEqual({
       accessToken: 'google-access-token',
       role: 'CLIENTE',
     });
-    expect(findFirst).toHaveBeenCalledWith({
+    expect(findMany).toHaveBeenCalledWith({
       where: { email: { equals: payload.email, mode: 'insensitive' } },
+      take: 2,
     });
     expect(updateMany).toHaveBeenCalledWith({
       where: { id: user.id, googleSub: null },
       data: { googleSub: payload.sub },
     });
+  });
+
+  it('does not link an existing account through a non-authoritative email', async () => {
+    verify.mockResolvedValue({
+      getPayload: () => ({ ...payload, email: 'client@example.test' }),
+    } as never);
+    findUnique.mockResolvedValue(null);
+    findMany.mockResolvedValue([{ id: 'existing-user', googleSub: null }]);
+    await expect(
+      service.googleSignIn('fixture-id-token'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(signAsync).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when case-insensitive email matches multiple accounts', async () => {
+    findUnique.mockResolvedValue(null);
+    findMany.mockResolvedValue([{ id: 'first' }, { id: 'second' }]);
+    await expect(
+      service.googleSignIn('fixture-id-token'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(signAsync).not.toHaveBeenCalled();
   });
 
   it('rejects a Google identity without a verified e-mail', async () => {

@@ -75,11 +75,14 @@ export class AuthService {
   }
 
   async signin(data: signinDTO) {
-    const user = await this.prismaService.user.findUnique({
-      where: {
-        email: data.email.trim().toLowerCase(),
-      },
-    });
+    const email = data.email.trim();
+    const user =
+      (await this.prismaService.user.findUnique({ where: { email } })) ??
+      (email !== email.toLowerCase()
+        ? await this.prismaService.user.findUnique({
+            where: { email: email.toLowerCase() },
+          })
+        : null);
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
@@ -128,10 +131,19 @@ export class AuthService {
       where: { googleSub: claims.sub },
     });
     if (!user) {
-      user = await this.prismaService.user.findFirst({
+      const matches = await this.prismaService.user.findMany({
         where: { email: { equals: email, mode: 'insensitive' } },
+        take: 2,
       });
+      if (matches.length > 1)
+        throw new UnauthorizedException('Não foi possível entrar com Google.');
+      user = matches[0] ?? null;
       if (user) {
+        // A verified third-party email can change owners after Google verified it.
+        if (!email.endsWith('@gmail.com') && !claims.hd)
+          throw new UnauthorizedException(
+            'Não foi possível entrar com Google.',
+          );
         if (user.googleSub && user.googleSub !== claims.sub)
           throw new UnauthorizedException(
             'Não foi possível entrar com Google.',
